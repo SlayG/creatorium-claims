@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "creatorium_claims:block/siege_engine"
+    },
+    "axis=x": {
+      "model": "creatorium_claims:block/siege_engine",
+      "y": 90
+    },
+    "axis=y": {
+      "model": "creatorium_claims:block/siege_engine",
+      "x": 90
+    }
+  }
+}

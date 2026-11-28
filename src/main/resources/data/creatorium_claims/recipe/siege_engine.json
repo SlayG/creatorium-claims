@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [ "BTB", "SCS", "IAI" ],
+  "key": {
+    "B": { "item": "create:brass_ingot" },
+    "T": { "item": "minecraft:tnt" },
+    "S": { "item": "create:shaft" },
+    "C": { "item": "create:andesite_casing" },
+    "I": { "item": "minecraft:iron_block" },
+    "A": { "item": "minecraft:anvil" }
+  },
+  "result": { "id": "creatorium_claims:siege_engine", "count": 1 }
+}

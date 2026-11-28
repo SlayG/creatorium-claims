@@ -1,0 +1,66 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="creatorium_claims"
+version="1.4.0"
+displayName="Creatorium Claims"
+authors="Creatorium"
+description='''
+Land protection for Creatorium. Claim Stones protect a circle of land (full height) around
+them; linked stones extend the shape. Owners manage members by right-clicking any stone in
+the network and pay Create: Numismatics coins to expand the radius.
+'''
+
+[[mixins]]
+config="creatorium_claims.mixins.json"
+
+[[dependencies.creatorium_claims]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.265,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.creatorium_claims]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.creatorium_claims]]
+modId="numismatics"
+type="required"
+versionRange="[1.1.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.creatorium_claims]]
+modId="create"
+type="required"
+versionRange="[6.0.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.creatorium_claims]]
+modId="sable"
+type="optional"
+versionRange="[2.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.creatorium_claims]]
+modId="createbigcannons"
+type="optional"
+versionRange="[5.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.creatorium_claims]]
+modId="diorama"
+type="optional"
+versionRange="[0.11,)"
+ordering="AFTER"
+side="BOTH"

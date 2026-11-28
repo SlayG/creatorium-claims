@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.curatorium.claims.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "dev.curatorium.claims.mixin.ClaimsMixinPlugin",
+  "mixins": [
+    "BlockBreakingMovementBehaviourMixin",
+    "BlockBreakingKineticBlockEntityMixin",
+    "SawBlockEntityMixin",
+    "ContraptionMixin",
+    "SubLevelAssemblyHelperMixin",
+    "FlowingFluidMixin",
+    "FireBlockMixin",
+    "LavaFluidMixin",
+    "DispenserBlockMixin",
+    "RollerMovementBehaviourMixin",
+    "AssemblePacketMixin",
+    "SimAssemblyHelperMixin",
+    "MultiMiningServerManagerMixin",
+    "DioramaWebClaimsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "DioramaClaimsMixin"
+  ]
+}

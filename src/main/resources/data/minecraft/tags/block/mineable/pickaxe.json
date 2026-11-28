@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "creatorium_claims:claim_stone",
+    "creatorium_claims:siege_engine",
+    "creatorium_claims:disabled_claim_stone"
+  ]
+}
