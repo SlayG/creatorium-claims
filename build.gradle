@@ -20,6 +20,11 @@ neoForge {
     mods {
         "${mod_id}" { sourceSet(sourceSets.main) }
     }
+    // Unit tests run inside a booted game, so Claims' required mods must be there too.
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
 }
 
 repositories {
@@ -29,6 +34,8 @@ repositories {
 def serverMods = file(project.server_mods_dir)
 
 dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     // Compile against the exact jars the server runs (copies kept in server_mods_dir).
     compileOnly fileTree(dir: serverMods, include: [
         'create-1.21.1-*.jar',
@@ -37,6 +44,7 @@ dependencies {
         'createbigcannons-*.jar',
         'diorama-*.jar'
     ])
+    testRuntimeOnly fileTree(dir: serverMods, include: ['create-1.21.1-*.jar', 'CreateNumismatics-*.jar'])
     // Sable keeps its public "companion" API in a nested jar; it is extracted into libs/.
     compileOnly fileTree(dir: 'libs', include: ['*.jar'])
 }
@@ -55,3 +63,5 @@ tasks.register('extractNestedJars', Copy) {
 tasks.named('compileJava') { dependsOn 'extractNestedJars' }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+test { useJUnitPlatform() }

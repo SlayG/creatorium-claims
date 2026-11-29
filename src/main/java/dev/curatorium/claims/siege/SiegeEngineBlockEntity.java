@@ -1,5 +1,6 @@
 package dev.curatorium.claims.siege;
 
+import dev.curatorium.claims.text.Msg;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import dev.curatorium.claims.ClaimManager;
 import dev.curatorium.claims.ClaimsConfig;
@@ -112,17 +113,17 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
 
     /** Why the player can't start an attack right now, or null if they can. */
     private @Nullable String problem(ServerPlayer player, @Nullable ClaimManager.SiegeTarget t) {
-        if (isAttacking()) return "An attack is already running.";
-        if (warrant() != null) return "This engine has a siege warrant waiting.";
-        if (insideAClaim()) return "The engine is inside a claim.";
-        if (t == null) return "No Claim Stone within " + ClaimsConfig.SIEGE_RANGE.get() + " blocks of its edge.";
-        if (manager().isTrusted(player, t.claim())) return "That's your own claim.";
-        if (stoneUnderAttack(t.claim().id, t.stone().pos, this)) return "That Claim Stone is already under siege.";
-        if (hasActiveAttack(player.getUUID())) return "You already have a siege running. One at a time.";
-        if (!manager().anyTrustedOnline(t.claim())) return "No one from " + t.claim().ownerName + "'s claim is online.";
-        if (Math.abs(getSpeed()) < t.stone().attackRpm()) return "Needs " + t.stone().attackRpm() + " RPM (has " + (int) Math.abs(getSpeed()) + ").";
-        if (isOverStressed()) return "The engine's network is overstressed.";
-        if (Coins.wallet(player) < t.stone().attackCost()) return "You don't have enough coins.";
+        if (isAttacking()) return Msg.get("siege.problem.running");
+        if (warrant() != null) return Msg.get("siege.problem.warrant");
+        if (insideAClaim()) return Msg.get("siege.problem.in_claim");
+        if (t == null) return Msg.get("siege.problem.no_target", "blocks", ClaimsConfig.SIEGE_RANGE.get());
+        if (manager().isTrusted(player, t.claim())) return Msg.get("siege.problem.own_claim");
+        if (stoneUnderAttack(t.claim().id, t.stone().pos, this)) return Msg.get("siege.problem.already_sieged");
+        if (hasActiveAttack(player.getUUID())) return Msg.get("siege.problem.one_at_a_time");
+        if (!manager().anyTrustedOnline(t.claim())) return Msg.get("siege.problem.nobody_online", "owner", t.claim().ownerName);
+        if (Math.abs(getSpeed()) < t.stone().attackRpm()) return Msg.get("siege.problem.rpm", "rpm", t.stone().attackRpm(), "speed", (int) Math.abs(getSpeed()));
+        if (isOverStressed()) return Msg.get("siege.problem.overstressed");
+        if (Coins.wallet(player) < t.stone().attackCost()) return Msg.get("coins.not_enough");
         return null;
     }
 
@@ -163,11 +164,11 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
 
     /** Like {@link #problem} but for a warrant: everything except "someone must be online" (and power, checked at start). */
     private @Nullable String warrantProblem(ServerPlayer player, ClaimManager.SiegeTarget t) {
-        if (isAttacking() || warrant() != null || insideAClaim()) return "unavailable";
-        if (manager().isTrusted(player, t.claim())) return "own claim";
-        if (manager().anyTrustedOnline(t.claim())) return "defenders online";
-        if (manager().hasWarrant(player.getUUID(), t.claim().id)) return "You already have a siege warrant on " + t.claim().ownerName + "'s claim.";
-        if (Coins.wallet(player) < t.stone().attackCost()) return "You don't have enough coins.";
+        if (isAttacking() || warrant() != null || insideAClaim()) return Msg.get("siege.problem.unavailable");
+        if (manager().isTrusted(player, t.claim())) return Msg.get("siege.problem.own_claim");
+        if (manager().anyTrustedOnline(t.claim())) return Msg.get("siege.problem.defenders_online");
+        if (manager().hasWarrant(player.getUUID(), t.claim().id)) return Msg.get("siege.problem.has_warrant", "owner", t.claim().ownerName);
+        if (Coins.wallet(player) < t.stone().attackCost()) return Msg.get("coins.not_enough");
         return null;
     }
 
@@ -177,7 +178,7 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         ClaimManager m = manager();
         ClaimManager.SiegeTarget t = m.findSiegeTarget(level, worldPos());
         String why = problem(player, t);
-        if (why != null) { player.displayClientMessage(Component.literal(why), true); openFor(player, false); return; }
+        if (why != null) { player.displayClientMessage(Msg.format(why), true); openFor(player, false); return; }
         Claim.Stone s = t.stone();
         if (!Coins.pay(player, s.attackCost())) { openFor(player, false); return; }
         begin(player.getUUID(), player.getGameProfile().getName(), t.claim(), s, s.attackCost());
@@ -203,9 +204,8 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         bar.setProgress(0);
         updateBarPlayers(c);
         refreshStress();
-        manager().notifyTrusted(c, "[Claims] " + attackerName + " started a siege on your Claim Stone at " + s.pos.getX() + ", " + s.pos.getZ()
-                + "! Stop it by breaking the Siege Engine at " + worldPosition.getX() + ", " + worldPosition.getY() + ", "
-                + worldPosition.getZ() + " or cutting its power.", null);
+        manager().notifyTrusted(c, Msg.raw("siege.started_defenders", "attacker", attackerName, "x", s.pos.getX(), "z", s.pos.getZ(),
+                "ex", worldPosition.getX(), "ey", worldPosition.getY(), "ez", worldPosition.getZ()), null);
     }
 
     /**
@@ -219,34 +219,32 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         bar.setProgress(Mth.clamp(progress / (float) Math.max(1, required), 0, 1));
         updateBarPlayers(c);
         refreshStress();
-        tellAttacker("Your siege on " + c.ownerName + "'s Claim Stone resumed after the restart. Keep the engine powered.");
+        tellAttacker(Msg.raw("siege.attacker.resumed", "owner", c.ownerName));
     }
 
     private Component barTitle(Claim c, Claim.Stone s) {
-        String base = "Siege on " + c.ownerName + "'s Claim Stone (" + s.pos.getX() + ", " + s.pos.getZ() + ")";
-        return Component.literal(paused ? base + " - paused, defenders reconnecting (" + pauseBudget / 20 + "s)" : base);
+        String base = Msg.raw("siege.bar", "owner", c.ownerName, "x", s.pos.getX(), "z", s.pos.getZ());
+        return Msg.format(paused ? Msg.raw("siege.bar_paused", "bar", base, "seconds", pauseBudget / 20) : base);
     }
 
     /** Queues an attack for when a defender is online. The coins are held until then. */
     public void placeWarrant(ServerPlayer player) {
         ClaimManager m = manager();
         ClaimManager.SiegeTarget t = m.findSiegeTarget(level, worldPos());
-        String why = t == null ? "No Claim Stone in range." : warrantProblem(player, t);
-        if (why != null) { player.displayClientMessage(Component.literal(why), true); openFor(player, false); return; }
+        String why = t == null ? Msg.get("siege.problem.no_target_short") : warrantProblem(player, t);
+        if (why != null) { player.displayClientMessage(Msg.format(why), true); openFor(player, false); return; }
         Claim.Stone s = t.stone();
         if (!Coins.pay(player, s.attackCost())) { openFor(player, false); return; }
         m.addWarrant(new Warrant(UUID.randomUUID(), level.dimension(), worldPosition, player.getUUID(), player.getGameProfile().getName(),
                 t.claim().id, s.pos, s.attackCost(), System.currentTimeMillis()));
-        player.sendSystemMessage(Component.literal("[Siege] Warrant placed on " + t.claim().ownerName + "'s Claim Stone at " + s.pos.getX() + ", "
-                + s.pos.getZ() + ". When someone from that claim is online and this engine is loaded, they get "
-                + ClaimsConfig.WARRANT_WARNING.get() + " seconds' warning and the attack starts. Keep the engine powered. "
-                + "It lapses (refunded) after " + ClaimsConfig.WARRANT_EXPIRY_HOURS.get() + " hours."));
+        player.sendSystemMessage(Msg.chat("siege.warrant_placed", "owner", t.claim().ownerName, "x", s.pos.getX(), "z", s.pos.getZ(),
+                "seconds", ClaimsConfig.WARRANT_WARNING.get(), "hours", ClaimsConfig.WARRANT_EXPIRY_HOURS.get()));
         openFor(player, false);
     }
 
     public void cancelWarrant(ServerPlayer player) {
         Warrant w = warrant();
-        if (w != null && w.attacker.equals(player.getUUID())) manager().cancelWarrant(w, "you called it off. Coins refunded.");
+        if (w != null && w.attacker.equals(player.getUUID())) manager().cancelWarrant(w, Msg.get("warrant.reason.called_off"));
         openFor(player, false);
     }
 
@@ -256,13 +254,13 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         if (isAttacking()) return;
         Claim c = m.claim(w.claimId);
         Claim.Stone s = c == null ? null : c.stoneAt(w.stone);
-        if (s == null || s.disabled) { m.cancelWarrant(w, "the target stone is gone. Coins refunded."); return; }
-        if (insideAClaim()) { m.cancelWarrant(w, "the engine is inside a claim. Coins refunded."); return; }
+        if (s == null || s.disabled) { m.cancelWarrant(w, Msg.get("warrant.reason.target_gone")); return; }
+        if (insideAClaim()) { m.cancelWarrant(w, Msg.get("warrant.reason.engine_in_claim")); return; }
         // One attack per stone and per attacker: wait (still armed) until both are free.
         if (stoneUnderAttack(c.id, s.pos, this) || hasActiveAttack(w.attacker)) return;
         m.consumeWarrant(w);
         begin(w.attacker, w.attackerName, c, s, w.paid);
-        m.notify(w.attacker, "[Siege] Your warrant's attack on " + c.ownerName + "'s Claim Stone has started. Keep the engine powered.");
+        m.notify(w.attacker, Msg.raw("siege.tell_attacker", "text", Msg.raw("siege.attacker.warrant_started", "owner", c.ownerName)));
     }
 
     /** Ends the current attack. {@code refund}: give the coins back to the attacker (on next login if offline). */
@@ -280,10 +278,10 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         if (!isAttacking()) return;
         ClaimManager m = manager();
         ServerPlayer p = ((ServerLevel) level).getServer().getPlayerList().getPlayer(attacker);
-        if (p != null) p.sendSystemMessage(Component.literal("[Siege] " + reason));
+        if (p != null) p.sendSystemMessage(Msg.chat("siege.end_attacker", "reason", reason));
         if (refund && paid > 0) m.refund(attacker, paid);
         Claim c = claimId == null ? null : m.claim(claimId);
-        if (c != null && tellDefenders) m.notifyTrusted(c, "[Claims] Siege by " + attackerName + ": " + reason, null);
+        if (c != null && tellDefenders) m.notifyTrusted(c, Msg.raw("siege.end_defenders", "attacker", attackerName, "reason", reason), null);
         if (bar != null) bar.removeAllPlayers();
         bar = null;
         attacker = null;
@@ -298,7 +296,7 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
     }
 
     public void stop(ServerPlayer player) {
-        if (player.getUUID().equals(attacker)) end("You called off the attack. The coins are spent.", false, true);
+        if (player.getUUID().equals(attacker)) end(Msg.raw("siege.end.called_off"), false, true);
         openFor(player, false);
     }
 
@@ -318,13 +316,13 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         ClaimManager m = manager();
         Claim c = m.claim(claimId);
         Claim.Stone s = c == null ? null : c.stoneAt(target);
-        if (s == null || s.disabled) { end("The target stone is gone. Coins refunded.", true, false); return; }
+        if (s == null || s.disabled) { end(Msg.raw("siege.end.target_gone"), true, false); return; }
         if (bar == null) resume(c, s);
 
         boolean powered = Math.abs(getSpeed()) >= requiredRpm && !isOverStressed();
         if (grace > 0) grace--;
         if (!powered && grace == 0) {
-            end("The Siege Engine lost power (needs " + requiredRpm + " RPM and enough stress capacity). The attack failed.", false, true);
+            end(Msg.raw("siege.end.lost_power", "rpm", requiredRpm), false, true);
             return;
         }
         if (paused) {
@@ -332,7 +330,7 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
             if (--pauseBudget <= 0) {
                 pauseBudget = 0;
                 paused = false;
-                tellAttacker("No defender came back in time. The attack carries on without them.");
+                tellAttacker(Msg.raw("siege.attacker.no_return"));
             }
         } else if (powered) {
             progress++;
@@ -342,13 +340,12 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
             boolean online = m.anyTrustedOnline(c);
             if (paused && online) {
                 paused = false;
-                tellAttacker("A defender is back online. The attack resumes.");
+                tellAttacker(Msg.raw("siege.attacker.defender_back"));
             } else if (!paused && !online && pauseBudget > 0) {
                 paused = true;
-                tellAttacker("Every defender went offline. The attack is paused for up to " + pauseBudget / 20
-                        + "s while they reconnect, then carries on. Keep the engine powered.");
+                tellAttacker(Msg.raw("siege.attacker.paused", "seconds", pauseBudget / 20));
             }
-            if (insideAClaim()) { end("The engine is now inside a claim. The attack failed.", false, true); return; }
+            if (insideAClaim()) { end(Msg.raw("siege.end.engine_in_claim"), false, true); return; }
             updateBarPlayers(c);
             if (bar != null) {
                 bar.setProgress(Mth.clamp(progress / (float) required, 0, 1));
@@ -359,7 +356,7 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         if (progress >= required) {
             String name = attackerName;
             m.recordSiegeHit(c, s, name);
-            end("The attack succeeded (" + s.hits + "/" + ClaimsConfig.HITS_TO_DISABLE.get() + " hits on that stone).", false, false);
+            end(Msg.raw("siege.end.success", "hits", s.hits, "needed", ClaimsConfig.HITS_TO_DISABLE.get()), false, false);
         }
     }
 
@@ -386,21 +383,21 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
 
     /** {@code /claims siege stop}: call the attack off and refund it. */
     public void adminStop() {
-        end("An admin called off the attack. Coins refunded.", true, true);
+        end(Msg.raw("siege.end.admin"), true, true);
     }
 
     private void tellAttacker(String text) {
-        manager().notify(attacker, "[Siege] " + text);
+        manager().notify(attacker, Msg.raw("siege.tell_attacker", "text", text));
     }
 
     @Override
     public void remove() {
         // Broken (or replaced) mid-attack: the attack fails.
-        if (level != null && !level.isClientSide && isAttacking()) end("The Siege Engine was destroyed. The attack failed.", false, true);
+        if (level != null && !level.isClientSide && isAttacking()) end(Msg.raw("siege.end.destroyed"), false, true);
         // Broken with a warrant waiting: it never started, so refund it.
         if (level != null && !level.isClientSide) {
             Warrant w = warrant();
-            if (w != null) manager().cancelWarrant(w, "the Siege Engine was removed. Coins refunded.");
+            if (w != null) manager().cancelWarrant(w, Msg.get("warrant.reason.engine_removed"));
         }
         super.remove();
     }
@@ -410,7 +407,7 @@ public class SiegeEngineBlockEntity extends KineticBlockEntity {
         // A server shutdown keeps the attack (it was saved with the block and resumes on start-up);
         // the area unloading while the server runs - everyone walked away - fails it.
         if (level != null && !level.isClientSide && isAttacking()) {
-            if (((ServerLevel) level).getServer().isRunning()) end("The Siege Engine's area unloaded. The attack failed.", false, true, true);
+            if (((ServerLevel) level).getServer().isRunning()) end(Msg.raw("siege.end.unloaded"), false, true, true);
             else {
                 if (bar != null) bar.removeAllPlayers();
                 bar = null;

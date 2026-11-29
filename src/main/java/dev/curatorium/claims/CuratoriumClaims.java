@@ -25,6 +25,14 @@ public final class CuratoriumClaims {
             }
         });
         ProtectionEvents.register(NeoForge.EVENT_BUS);
+        // Texts: the server's messages.properties, loaded at start and sent to each player who joins.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerAboutToStartEvent.class, e -> {
+            int changed = dev.curatorium.claims.text.MessagesFile.load();
+            if (changed > 0) org.slf4j.LoggerFactory.getLogger("Creatorium Claims").info("Creatorium Claims: {} text(s) changed in messages.properties", changed);
+        });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class, e -> {
+            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) dev.curatorium.claims.text.MessagesFile.send(sp);
+        });
     }
 
     public static ResourceLocation id(String path) {

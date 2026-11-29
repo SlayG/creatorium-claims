@@ -1,5 +1,6 @@
 package dev.curatorium.claims;
 
+import dev.curatorium.claims.text.Msg;
 import dev.curatorium.claims.data.Claim;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -90,7 +91,7 @@ public final class ProtectionEvents {
 
     private static void deny(Player player, Claim claim) {
         if (player instanceof ServerPlayer sp && !(player instanceof FakePlayer)) {
-            sp.displayClientMessage(Component.translatable("message.creatorium_claims.protected", claim.ownerName), true);
+            sp.displayClientMessage(Msg.chat("claim.protected", "owner", claim.ownerName), true);
         }
     }
 
@@ -132,7 +133,7 @@ public final class ProtectionEvents {
             net.minecraft.world.phys.Vec3 w = dev.curatorium.claims.compat.SableCompat.toWorld(level, net.minecraft.world.phys.Vec3.atCenterOf(e.getPos()));
             if (m.claimAt(level.dimension(), net.minecraft.util.Mth.floor(w.x), net.minecraft.util.Mth.floor(w.z)) != null) {
                 e.setCanceled(true);
-                if (entity instanceof Player p) p.displayClientMessage(Component.translatable("message.creatorium_claims.engine_in_claim"), true);
+                if (entity instanceof Player p) p.displayClientMessage(Msg.chat("claim.engine_in_claim"), true);
                 return;
             }
         }

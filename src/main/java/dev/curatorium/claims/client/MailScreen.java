@@ -1,5 +1,6 @@
 package dev.curatorium.claims.client;
 
+import dev.curatorium.claims.text.Msg;
 import dev.curatorium.claims.net.MailAction;
 import dev.curatorium.claims.net.MailSnapshot;
 import dev.ithundxr.createnumismatics.content.backend.Coin;
@@ -49,7 +50,7 @@ public class MailScreen extends Screen {
     }
 
     public MailScreen(MailSnapshot data) {
-        super(Component.literal("Mailbox"));
+        super(Msg.component("ui.mail.screen"));
         this.data = data;
         this.mode = data.member() ? INBOX : COMPOSE;
     }
@@ -103,12 +104,12 @@ public class MailScreen extends Screen {
         top = (height - H) / 2;
         if (data.member()) {
             int unread = data.unread();
-            Button inbox = addRenderableWidget(Button.builder(Component.literal(unread > 0 ? "Inbox (" + unread + ")" : "Inbox"), b -> {
+            Button inbox = addRenderableWidget(Button.builder(Component.literal(unread > 0 ? Msg.get("ui.mail.inbox_unread", "count", unread) : Msg.get("ui.mail.inbox")), b -> {
                 mode = INBOX;
                 rebuildWidgets();
             }).bounds(left + 6, top + 20, 121, 16).build());
             inbox.active = mode != INBOX;
-            Button write = addRenderableWidget(Button.builder(Component.literal("Write"), b -> {
+            Button write = addRenderableWidget(Button.builder(Component.literal(Msg.get("ui.mail.write")), b -> {
                 mode = COMPOSE;
                 rebuildWidgets();
             }).bounds(left + 129, top + 20, 121, 16).build());
@@ -125,89 +126,88 @@ public class MailScreen extends Screen {
         MailSnapshot.Message m = viewed();
         if (m == null) return;
         int y = top + H - 22, x = left + 6;
-        int bw = UiText.buttonWidth(font, "Back", 58);
-        addRenderableWidget(Button.builder(Component.literal("Back"), b -> { mode = INBOX; rebuildWidgets(); }).bounds(x, y, bw, 16).build());
+        int bw = UiText.buttonWidth(font, Msg.get("ui.mail.back"), 58);
+        addRenderableWidget(Button.builder(Component.literal(Msg.get("ui.mail.back")), b -> { mode = INBOX; rebuildWidgets(); }).bounds(x, y, bw, 16).build());
         x += bw + 4;
         if (!m.items().isEmpty() && m.canTake()) {
-            bw = UiText.buttonWidth(font, "Take items", 66);
-            addRenderableWidget(Button.builder(Component.literal("Take items"), b -> act(MailAction.Kind.TAKE, m.id())).bounds(x, y, bw, 16).build());
+            bw = UiText.buttonWidth(font, Msg.get("ui.mail.take_items"), 66);
+            addRenderableWidget(Button.builder(Component.literal(Msg.get("ui.mail.take_items")), b -> act(MailAction.Kind.TAKE, m.id())).bounds(x, y, bw, 16).build());
             x += bw + 4;
         }
         if (!m.replyTo().equals(MailAction.EVERYONE)) {
-            bw = UiText.buttonWidth(font, "Reply", 52);
-            addRenderableWidget(Button.builder(Component.literal("Reply"), b -> reply(m)).bounds(x, y, bw, 16).build());
+            bw = UiText.buttonWidth(font, Msg.get("ui.mail.reply"), 52);
+            addRenderableWidget(Button.builder(Component.literal(Msg.get("ui.mail.reply")), b -> reply(m)).bounds(x, y, bw, 16).build());
             x += bw + 4;
         }
         if (m.pos() != null) {
             net.minecraft.core.BlockPos p = m.pos();
-            Button wp = addRenderableWidget(Button.builder(Component.literal("Waypoint"), b -> {
-                boolean ok = ClientClaims.dioramaLoaded() && DioramaClaims.addTemporary("Claim Stone", p, m.dimension());
-                if (minecraft != null && minecraft.player != null) minecraft.player.displayClientMessage(Component.literal(ok
-                        ? "Temporary waypoint set at " + p.getX() + ", " + p.getY() + ", " + p.getZ() + "."
-                        : "Couldn't set a waypoint - the stone is at " + p.getX() + ", " + p.getY() + ", " + p.getZ() + "."), false);
+            Button wp = addRenderableWidget(Button.builder(Component.literal(Msg.get("ui.mail.waypoint")), b -> {
+                boolean ok = ClientClaims.dioramaLoaded() && DioramaClaims.addTemporary(Msg.get("ui.mail.waypoint_name"), p, m.dimension());
+                if (minecraft != null && minecraft.player != null) minecraft.player.displayClientMessage(Msg.chat(ok ? "ui.mail.waypoint_set" : "ui.mail.waypoint_failed",
+                        "x", p.getX(), "y", p.getY(), "z", p.getZ()), false);
                 b.active = !ok;
-            }).bounds(x, y, UiText.buttonWidth(font, "Waypoint", 62), 16).build());
-            wp.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(ClientClaims.dioramaLoaded()
-                    ? "Add a temporary Diorama waypoint to this stone." : "Diorama isn't installed.")));
+            }).bounds(x, y, UiText.buttonWidth(font, Msg.get("ui.mail.waypoint"), 62), 16).build());
+            wp.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Msg.component(ClientClaims.dioramaLoaded() ? "ui.mail.waypoint_tip" : "ui.mail.waypoint_no_diorama")));
             wp.active = ClientClaims.dioramaLoaded();
         }
-        int dw = UiText.buttonWidth(font, "Delete", 52);
-        Button del = addRenderableWidget(Button.builder(Component.literal("Delete"), b -> act(MailAction.Kind.DELETE, m.id()))
+        int dw = UiText.buttonWidth(font, Msg.get("ui.mail.delete"), 52);
+        Button del = addRenderableWidget(Button.builder(Component.literal(Msg.get("ui.mail.delete")), b -> act(MailAction.Kind.DELETE, m.id()))
                 .bounds(left + W - 6 - dw, y, dw, 16).build());
         del.active = m.canDelete() && (m.sent() || m.items().isEmpty());
-        if (!m.items().isEmpty() && !m.sent()) del.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Take the items first.")));
+        if (!m.items().isEmpty() && !m.sent()) del.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Msg.get("ui.mail.take_first"))));
     }
 
     private void reply(MailSnapshot.Message m) {
         toIndex = 0;
         for (int i = 0; i < data.recipients().size(); i++) if (data.recipients().get(i).id().equals(m.replyTo())) toIndex = i + 1;
-        String s = m.subject().startsWith("Re: ") ? m.subject() : "Re: " + m.subject();
+        String re = Msg.get("ui.mail.reply_prefix");
+        String s = m.subject().startsWith(re) ? m.subject() : re + m.subject();
         subject = s.length() > MailAction.MAX_SUBJECT ? s.substring(0, MailAction.MAX_SUBJECT) : s;
         mode = COMPOSE;
         rebuildWidgets();
     }
 
     private String recipientLabel() {
-        if (toIndex == 0) return data.member() ? "To: Everyone" : "To: Everyone in the claim";
-        return "To: " + data.recipients().get(toIndex - 1).name();
+        if (toIndex == 0) return Msg.get(data.member() ? "ui.mail.to_everyone" : "ui.mail.to_everyone_visitor");
+        return Msg.get("ui.mail.to", "player", data.recipients().get(toIndex - 1).name());
     }
 
     private void initCompose() {
         int y0 = top + 40;
-        // As wide as the longest label it can show, up to the "Attach:" label beside it.
+        // As wide as the longest label it can show, up to the Msg.get("ui.mail.attach") label beside it.
         int widest = UiText.buttonWidth(font, recipientLabel(), 120);
-        for (var r : data.recipients()) widest = Math.max(widest, UiText.buttonWidth(font, "To: " + r.name(), 120));
+        for (var r : data.recipients()) widest = Math.max(widest, UiText.buttonWidth(font, Msg.get("ui.mail.to", "player", r.name()), 120));
         int rw = Math.min(widest, attachLabelX() - 4 - (left + 8));
         addRenderableWidget(Button.builder(Component.literal(recipientLabel()), b -> {
             toIndex = (toIndex + 1) % (data.recipients().size() + 1);
             b.setMessage(Component.literal(recipientLabel()));
         }).bounds(left + 8, y0, rw, 16).build());
 
-        EditBox subj = new EditBox(font, left + 8, y0 + 22, W - 16, 16, Component.literal("Subject"));
+        EditBox subj = new EditBox(font, left + 8, y0 + 22, W - 16, 16, Component.literal(Msg.get("ui.mail.subject")));
         subj.setMaxLength(MailAction.MAX_SUBJECT);
-        subj.setHint(Component.literal("Subject").withStyle(ChatFormatting.DARK_GRAY));
+        subj.setHint(Component.literal(Msg.get("ui.mail.subject")).withStyle(ChatFormatting.DARK_GRAY));
         subj.setValue(subject);
         subj.setResponder(s -> subject = s);
         addRenderableWidget(subj);
 
         MultiLineEditBox text = new MultiLineEditBox(font, left + 8, y0 + 42, W - 16, 52,
-                Component.literal("Message...").withStyle(ChatFormatting.DARK_GRAY), Component.literal("Message"));
+                Msg.component("ui.mail.message_hint").withStyle(ChatFormatting.DARK_GRAY), Msg.component("ui.mail.message"));
         text.setCharacterLimit(data.maxLength());
         text.setValue(body);
         text.setValueListener(s -> body = s);
         addRenderableWidget(text);
 
-        Button send = addRenderableWidget(Button.builder(Component.literal("Send"), b -> {
+        Button send = addRenderableWidget(Button.builder(Component.literal(Msg.get("ui.mail.send")), b -> {
             pruneAttached();
             MailAction.Kind k = MailAction.Kind.SEND;
             UUID to = toIndex == 0 ? MailAction.EVERYONE : data.recipients().get(toIndex - 1).id();
             PacketDistributor.sendToServer(new MailAction(k, data.claimId(), data.stone(), MailAction.EVERYONE, to, subject, body, List.copyOf(attached)));
-        }).bounds(left + W - 6 - UiText.buttonWidth(font, "Send", 60), top + H - 22, UiText.buttonWidth(font, "Send", 60), 16).build());
+        }).bounds(left + W - 6 - UiText.buttonWidth(font, Msg.get("ui.mail.send"), 60), top + H - 22, UiText.buttonWidth(font, Msg.get("ui.mail.send"), 60), 16).build());
         send.active = data.wallet() >= data.postage();
     }
 
     private int attachLabelX() {
-        return left + W - 8 - 60 - font.width("Attach:") - 4;
+        return left + W - 8 - 60 - font.width(Msg.get("ui.mail.attach")) - 4;
     }
 
     // ------------------------------------------------------------------ inventory picking (compose)
@@ -302,9 +302,9 @@ public class MailScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         super.render(g, mx, my, pt);
-        UiText.line(g, font, data.ownerName() + "'s claim mailbox", left + 8, top + 7, W - 16, GOLD);
+        UiText.line(g, font, Msg.get("ui.mail.title", "owner", data.ownerName()), left + 8, top + 7, W - 16, GOLD);
         if (!data.member()) {
-            UiText.wrap(g, font, "Leave a message for the people of this claim.", left + 8, top + 22, W - 16, DIM, 2);
+            UiText.wrap(g, font, Msg.get("ui.mail.visitor_hint"), left + 8, top + 22, W - 16, DIM, 2);
         }
         switch (mode) {
             case INBOX -> renderInbox(g, mx, my);
@@ -319,17 +319,22 @@ public class MailScreen extends Screen {
         }
     }
 
+    /** The mailbox sends "Everyone" for messages to the whole claim; show it in the server's wording. */
+    private static String shownName(String to) {
+        return "Everyone".equals(to) ? Msg.get("ui.mail.everyone") : to;
+    }
+
     private static String age(long s) {
-        if (s < 60) return "just now";
-        if (s < 3600) return s / 60 + "m ago";
-        if (s < 86400) return s / 3600 + "h ago";
-        return s / 86400 + "d ago";
+        if (s < 60) return Msg.get("ui.mail.age.now");
+        if (s < 3600) return Msg.get("ui.mail.age.minutes", "minutes", s / 60);
+        if (s < 86400) return Msg.get("ui.mail.age.hours", "hours", s / 3600);
+        return Msg.get("ui.mail.age.days", "days", s / 86400);
     }
 
     private void renderInbox(GuiGraphics g, int mx, int my) {
         int listTop = top + 42;
         if (data.messages().isEmpty()) {
-            g.drawString(font, "No messages.", left + 10, listTop + 6, DIM, false);
+            g.drawString(font, Msg.get("ui.mail.none"), left + 10, listTop + 6, DIM, false);
             return;
         }
         for (int i = 0; i < ROWS; i++) {
@@ -339,7 +344,8 @@ public class MailScreen extends Screen {
             int y = listTop + i * ROW_H;
             if (inside(mx, my, left + 6, y, W - 12, ROW_H)) g.fill(left + 6, y, left + W - 6, y + ROW_H, HOVER);
             if (m.unread()) g.fill(left + 9, y + 4, left + 13, y + 8, GOLD);
-            String who = m.sent() ? "Sent → " + m.to() : m.from() + (m.to().equals("Everyone") ? "  → everyone" : "");
+            String who = m.sent() ? Msg.get("ui.mail.sent_to", "player", shownName(m.to()))
+                    : m.to().equals("Everyone") ? Msg.get("ui.mail.from_to_everyone", "player", m.from()) : m.from();
             String a = age(m.ageSeconds());
             int ax = left + W - 10 - font.width(a);
             UiText.line(g, font, who, left + 17, y + 2, ax - 6 - (left + 17), m.unread() ? GOLD : TEXT);
@@ -349,7 +355,7 @@ public class MailScreen extends Screen {
             for (int k = 0; k < m.items().size(); k++) smallItem(g, m.items().get(k), left + W - 10 - iconsW + k * 12, y + 8);
         }
         if (data.messages().size() > ROWS) {
-            g.drawString(font, (scroll + 1) + "-" + Math.min(data.messages().size(), scroll + ROWS) + " of " + data.messages().size(),
+            g.drawString(font, Msg.get("ui.mail.page", "first", scroll + 1, "last", Math.min(data.messages().size(), scroll + ROWS), "count", data.messages().size()),
                     left + 8, top + H - 20, DIM, false);
         }
     }
@@ -360,7 +366,7 @@ public class MailScreen extends Screen {
         int x = left + 10, y = top + 42;
         String a = age(m.ageSeconds());
         int ax = left + W - 10 - font.width(a);
-        UiText.line(g, font, "From " + m.from() + "  to " + m.to(), x, y, ax - 6 - x, TEXT);
+        UiText.line(g, font, Msg.get("ui.mail.from_to", "from", m.from(), "to", shownName(m.to())), x, y, ax - 6 - x, TEXT);
         g.drawString(font, a, ax, y, DIM, false);
         UiText.line(g, font, m.subject(), x, y + 13, W - 20, GOLD);
 
@@ -372,7 +378,7 @@ public class MailScreen extends Screen {
         }
         if (lines.size() > visible) g.drawString(font, "↕", left + W - 14, top + 174, DIM, false);
 
-        String att = m.items().isEmpty() ? "No attachments" : "Attachments:";
+        String att = m.items().isEmpty() ? Msg.get("ui.mail.no_attachments") : Msg.get("ui.mail.attachments");
         g.drawString(font, att, x, top + 196, DIM, false);
         int itemsX = Math.max(left + 90, x + font.width(att) + 6);
         for (int i = 0; i < m.items().size(); i++) {
@@ -387,7 +393,7 @@ public class MailScreen extends Screen {
     private void renderCompose(GuiGraphics g, int mx, int my) {
         pruneAttached();
         List<ItemStack> inv = inventory();
-        g.drawString(font, "Attach:", attachLabelX(), top + 44, DIM, false);
+        g.drawString(font, Msg.get("ui.mail.attach"), attachLabelX(), top + 44, DIM, false);
         ItemStack hover = ItemStack.EMPTY;
         for (int i = 0; i < 3; i++) {
             int[] p = attachXY(i);
@@ -399,7 +405,7 @@ public class MailScreen extends Screen {
                 if (inside(mx, my, p[0], p[1], 18, 18)) hover = s;
             }
         }
-        UiText.line(g, font, "Click items to attach them (up to 3 stacks):", left + 8, top + 137, W - 16, DIM);
+        UiText.line(g, font, Msg.get("ui.mail.attach_hint"), left + 8, top + 137, W - 16, DIM);
         for (int slot = 0; slot < Math.min(36, inv.size()); slot++) {
             int[] p = slotXY(slot);
             slotBox(g, p[0], p[1]);
@@ -411,12 +417,12 @@ public class MailScreen extends Screen {
             if (inside(mx, my, p[0], p[1], 18, 18)) hover = s;
         }
         int bodyLeft = data.maxLength() - body.length();
-        String left_ = bodyLeft + " characters left";
+        String left_ = Msg.get("ui.mail.chars_left", "count", bodyLeft);
         g.drawString(font, left_, left + 8, top + H - 18, bodyLeft < 20 ? BAD : DIM, false);
         if (data.postage() > 0) {
             int px = Math.max(left + 110, left + 8 + font.width(left_) + 10);
-            g.drawString(font, "Postage", px, top + H - 18, DIM, false);
-            renderPrice(g, px + font.width("Postage") + 6, top + H - 22, data.postage());
+            g.drawString(font, Msg.get("ui.mail.postage"), px, top + H - 18, DIM, false);
+            renderPrice(g, px + font.width(Msg.get("ui.mail.postage")) + 6, top + H - 22, data.postage());
         }
         if (!hover.isEmpty()) g.renderTooltip(font, hover, mx, my);
     }

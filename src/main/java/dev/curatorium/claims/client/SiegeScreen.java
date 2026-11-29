@@ -1,5 +1,6 @@
 package dev.curatorium.claims.client;
 
+import dev.curatorium.claims.text.Msg;
 import dev.curatorium.claims.net.SiegeAction;
 import dev.curatorium.claims.net.SiegeSnapshot;
 import dev.ithundxr.createnumismatics.content.backend.Coin;
@@ -63,16 +64,16 @@ public class SiegeScreen extends Screen {
         buttonRight = left + 8;
         if (data.warrant() != 0) {
             if (data.warrantIsYours() && data.warrant() == 1) {
-                action("Cancel warrant", 110, b -> send(SiegeAction.Kind.CANCEL_WARRANT));
+                action(Msg.get("ui.siege.cancel_warrant"), 110, b -> send(SiegeAction.Kind.CANCEL_WARRANT));
             }
         } else if (!data.attacking() && data.canWarrant()) {
             // Nobody from the claim is online: queue the attack instead.
-            action("Place warrant", 110, b -> send(SiegeAction.Kind.WARRANT));
+            action(Msg.get("ui.siege.place_warrant"), 110, b -> send(SiegeAction.Kind.WARRANT));
         } else if (!data.attacking()) {
-            start = action("Start attack", 110, b -> send(SiegeAction.Kind.START));
+            start = action(Msg.get("ui.siege.start"), 110, b -> send(SiegeAction.Kind.START));
             start.active = data.problem().isEmpty();
         } else if (data.youAreAttacker()) {
-            stop = action("Call off (no refund)", 110, b -> send(SiegeAction.Kind.STOP));
+            stop = action(Msg.get("ui.siege.call_off"), 110, b -> send(SiegeAction.Kind.STOP));
         }
     }
 
@@ -94,53 +95,50 @@ public class SiegeScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         super.render(g, mx, my, pt);
         int x = left + 10;
-        g.drawString(font, "Siege Engine", x, top + 8, BAD, false);
+        g.drawString(font, Msg.get("ui.siege.title"), x, top + 8, BAD, false);
 
         if (!data.hasTarget()) {
-            para(g, data.problem().isEmpty() ? "No target." : data.problem(), x, top + 28, DIM);
+            para(g, data.problem().isEmpty() ? Msg.get("ui.siege.no_target") : data.problem(), x, top + 28, DIM);
             renderWallet(g);
             return;
         }
-        UiText.line(g, font, "Target: " + data.targetOwner() + "'s Claim Stone", x, top + 26, W - 20, GOLD);
-        UiText.line(g, font, "at " + data.stone().getX() + ", " + data.stone().getZ() + "  (radius " + data.radius() + ")", x, top + 37, W - 20, DIM);
-        UiText.line(g, font, "Hits: " + data.hits() + "/" + data.hitsToDisable() + " to disable", x, top + 48, W - 20, data.hits() > 0 ? BAD : TEXT);
+        UiText.line(g, font, Msg.get("ui.siege.target", "owner", data.targetOwner()), x, top + 26, W - 20, GOLD);
+        UiText.line(g, font, Msg.get("ui.siege.target_at", "x", data.stone().getX(), "z", data.stone().getZ(), "radius", data.radius()), x, top + 37, W - 20, DIM);
+        UiText.line(g, font, Msg.get("ui.siege.hits", "hits", data.hits(), "needed", data.hitsToDisable()), x, top + 48, W - 20, data.hits() > 0 ? BAD : TEXT);
 
         boolean fast = data.speed() >= data.rpm();
-        String needs = "Needs " + data.rpm() + " RPM";
+        String needs = Msg.get("ui.siege.needs", "rpm", data.rpm());
         g.drawString(font, needs, x, top + 61, TEXT, false);
         int nowX = x + Math.max(80, font.width(needs) + 6);
-        UiText.line(g, font, "(now " + (int) data.speed() + ")", nowX, top + 61, left + W - 10 - nowX, fast ? GOOD : BAD);
-        UiText.line(g, font, "Draws " + (int) data.stress() + " SU while running", x, top + 72, W - 20, TEXT);
+        UiText.line(g, font, Msg.get("ui.siege.now", "speed", (int) data.speed()), nowX, top + 61, left + W - 10 - nowX, fast ? GOOD : BAD);
+        UiText.line(g, font, Msg.get("ui.siege.draws", "stress", (int) data.stress()), x, top + 72, W - 20, TEXT);
 
         if (data.warrant() != 0) {
             int t = data.warrantSeconds();
             if (data.warrant() == 2) {
-                UiText.line(g, font, "Warrant by " + data.warrantBy() + ": attack starts in " + t + "s", x, top + 96, W - 20, BAD);
-                para(g, "A defender is online and has been warned. Keep the engine powered.", x, top + 110, DIM);
+                UiText.line(g, font, Msg.get("ui.siege.warrant_armed", "attacker", data.warrantBy(), "seconds", t), x, top + 96, W - 20, BAD);
+                para(g, Msg.get("ui.siege.warrant_armed_note"), x, top + 110, DIM);
             } else {
-                UiText.line(g, font, "Warrant by " + data.warrantBy() + " - waiting", x, top + 96, W - 20, GOLD);
-                para(g, "Starts after a warning once a defender is online and this engine is loaded. Lapses (refunded) in "
-                        + t / 3600 + "h " + t % 3600 / 60 + "m.", x, top + 110, DIM);
+                UiText.line(g, font, Msg.get("ui.siege.warrant_waiting", "attacker", data.warrantBy()), x, top + 96, W - 20, GOLD);
+                para(g, Msg.get("ui.siege.warrant_waiting_note", "hours", t / 3600, "minutes", t % 3600 / 60), x, top + 110, DIM);
             }
         } else if (data.attacking()) {
             float f = data.required() == 0 ? 0 : data.progress() / (float) data.required();
             int secsLeft = Math.max(0, (data.required() - data.progress()) / 20);
-            UiText.line(g, font, "Attack by " + data.attacker() + " - " + secsLeft / 60 + "m " + secsLeft % 60 + "s left", x, top + 96, W - 20, BAD);
+            UiText.line(g, font, Msg.get("ui.siege.attacking", "attacker", data.attacker(), "minutes", secsLeft / 60, "seconds", secsLeft % 60), x, top + 96, W - 20, BAD);
             g.fill(x, top + 108, x + W - 20, top + 116, 0xFF17141B);
             g.fill(x, top + 108, x + (int) ((W - 20) * f), top + 116, BAD);
             if (data.paused()) {
-                para(g, "Paused: every defender is offline. Resumes when one returns, or in "
-                        + data.pauseLeft() + "s regardless. Keep it powered.", x, top + 122, GOLD);
+                para(g, Msg.get("ui.siege.paused", "seconds", data.pauseLeft()), x, top + 122, GOLD);
             } else {
-                para(g, "Keep it powered - losing speed or stress capacity fails the attack.", x, top + 122, DIM);
+                para(g, Msg.get("ui.siege.keep_powered"), x, top + 122, DIM);
             }
         } else {
-            UiText.line(g, font, "Takes " + data.seconds() / 60 + "m " + data.seconds() % 60 + "s", x, top + 96, W - 20, TEXT);
-            g.drawString(font, "Costs", x, top + 110, TEXT, false);
-            renderPrice(g, x + Math.max(34, font.width("Costs") + 6), top + 106, data.cost());
+            UiText.line(g, font, Msg.get("ui.siege.takes", "minutes", data.seconds() / 60, "seconds", data.seconds() % 60), x, top + 96, W - 20, TEXT);
+            g.drawString(font, Msg.get("ui.siege.costs"), x, top + 110, TEXT, false);
+            renderPrice(g, x + Math.max(34, font.width(Msg.get("ui.siege.costs")) + 6), top + 106, data.cost());
             if (data.canWarrant()) {
-                para(g, "No one from " + data.targetOwner() + "'s claim is online. A warrant holds your coins and "
-                        + "starts the attack (after a warning) when one of them is.", x, top + 124, GOLD);
+                para(g, Msg.get("ui.siege.warrant_hint", "owner", data.targetOwner()), x, top + 124, GOLD);
             } else if (!data.problem().isEmpty()) para(g, data.problem(), x, top + 126, BAD);
         }
         renderWallet(g);
@@ -154,8 +152,8 @@ public class SiegeScreen extends Screen {
 
     private void renderWallet(GuiGraphics g) {
         int wx = Math.max(left + 128, buttonRight + 8);
-        g.drawString(font, "Wallet:", wx, top + H - 20, DIM, false);
-        renderPrice(g, wx + font.width("Wallet:") + 6, top + H - 24, data.wallet());
+        g.drawString(font, Msg.get("ui.wallet"), wx, top + H - 20, DIM, false);
+        renderPrice(g, wx + font.width(Msg.get("ui.wallet")) + 6, top + H - 24, data.wallet());
     }
 
     private void renderPrice(GuiGraphics g, int x, int y, long spurs) {

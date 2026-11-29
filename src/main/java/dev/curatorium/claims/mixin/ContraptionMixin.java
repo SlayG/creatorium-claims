@@ -33,7 +33,7 @@ public abstract class ContraptionMixin {
         if (pos == null) return;
         ClaimManager m = ClaimManager.current();
         if (m != null && !m.mayModify(world, pos, null, Vec3.atCenterOf(anchor))) {
-            throw new AssemblyException(Component.literal("Blocked by a claim at " + pos.toShortString()));
+            throw new AssemblyException(dev.curatorium.claims.text.Msg.chat("claim.contraption_blocked", "pos", pos.toShortString()));
         }
     }
 }

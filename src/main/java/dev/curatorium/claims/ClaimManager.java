@@ -1,5 +1,6 @@
 package dev.curatorium.claims;
 
+import dev.curatorium.claims.text.Msg;
 import com.mojang.authlib.GameProfile;
 import dev.curatorium.claims.compat.SableCompat;
 import dev.curatorium.claims.data.Claim;
@@ -253,7 +254,7 @@ public final class ClaimManager {
     /** Called when a player places a Claim Stone. Returns false to cancel the placement. */
     boolean onStonePlaced(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (SableCompat.isOnSubLevel(level, pos)) {
-            player.displayClientMessage(Component.translatable("message.creatorium_claims.on_ship"), true);
+            player.displayClientMessage(Msg.chat("claim.on_ship"), true);
             return false;
         }
         ClaimData d = data();
@@ -262,7 +263,7 @@ public final class ClaimManager {
         for (Claim c : d.claims.values()) {
             if (!c.dimension.equals(level.dimension()) || !c.containsIncludingDisabled(pos.getX(), pos.getZ())) continue;
             if (!canManage(player, c)) {
-                player.displayClientMessage(Component.translatable("message.creatorium_claims.inside_other"), true);
+                player.displayClientMessage(Msg.chat("claim.inside_other"), true);
                 return false;
             }
             here.add(c);
@@ -271,7 +272,7 @@ public final class ClaimManager {
         if (here.isEmpty()) {
             // One claim per player: new stones must go inside the claim you already have.
             if (d.claims.values().stream().anyMatch(c -> c.owner.equals(me))) {
-                player.displayClientMessage(Component.translatable("message.creatorium_claims.one_claim"), true);
+                player.displayClientMessage(Msg.chat("claim.one_claim"), true);
                 return false;
             }
             Claim claim = new Claim(UUID.randomUUID(), me, player.getGameProfile().getName(), level.dimension());
@@ -280,12 +281,12 @@ public final class ClaimManager {
             claim.stones.add(stone);
             Claim clash = overlapping(claim, stone, stone.radius());
             if (clash != null) {
-                player.displayClientMessage(Component.translatable("message.creatorium_claims.overlap", clash.ownerName), true);
+                player.displayClientMessage(Msg.chat("claim.overlap", "owner", clash.ownerName), true);
                 return false;
             }
             d.claims.put(claim.id, claim);
             d.setDirty();
-            player.displayClientMessage(Component.translatable("message.creatorium_claims.created", stone.radius()), false);
+            player.displayClientMessage(Msg.chat("claim.created", "radius", stone.radius()), false);
             showBorder(player, claim);
             syncAll();
             return true;
@@ -296,19 +297,19 @@ public final class ClaimManager {
         int total = 1;
         for (Claim c : here) {
             if (!c.owner.equals(main.owner)) {
-                player.displayClientMessage(Component.literal("That spot touches claims with different owners."), true);
+                player.displayClientMessage(Msg.chat("claim.mixed_owners"), true);
                 return false;
             }
             total += c.stones.size();
         }
         if (total > ClaimsConfig.MAX_STONES_PER_CLAIM.get()) {
-            player.displayClientMessage(Component.literal("That claim already has the maximum number of stones."), true);
+            player.displayClientMessage(Msg.chat("claim.max_stones"), true);
             return false;
         }
         Claim.Stone stone = new Claim.Stone(pos, 0);
         Claim clash = overlapping(main, stone, stone.radius());
         if (clash != null) {
-            player.displayClientMessage(Component.translatable("message.creatorium_claims.overlap", clash.ownerName), true);
+            player.displayClientMessage(Msg.chat("claim.overlap", "owner", clash.ownerName), true);
             return false;
         }
         main.stones.add(stone);
@@ -323,7 +324,7 @@ public final class ClaimManager {
             d.claims.remove(other.id);
         }
         d.setDirty();
-        player.displayClientMessage(Component.translatable("message.creatorium_claims.extended", main.stones.size()), false);
+        player.displayClientMessage(Msg.chat("claim.extended", "count", main.stones.size()), false);
         showBorder(player, main);
         syncAll();
         return true;
@@ -338,9 +339,9 @@ public final class ClaimManager {
         if (c.stones.isEmpty()) {
             d.claims.remove(c.id);
             mail.onClaimDeleted(c, level, pos);
-            if (owner != null) owner.displayClientMessage(Component.translatable("message.creatorium_claims.deleted"), false);
+            if (owner != null) owner.displayClientMessage(Msg.chat("claim.deleted"), false);
         } else if (owner != null) {
-            owner.displayClientMessage(Component.translatable("message.creatorium_claims.removed", c.stones.size()), false);
+            owner.displayClientMessage(Msg.chat("claim.removed", "count", c.stones.size()), false);
         }
         d.setDirty();
         syncAll();
@@ -401,7 +402,7 @@ public final class ClaimManager {
         if (!canManage(player, c) && !(memberAction && c.isTrusted(player.getUUID()))) return;
         boolean ownerLevel = c.owner.equals(player.getUUID()) || isAdmin(player);
         if (!nearClaim(player, c)) {
-            player.displayClientMessage(Component.literal("Move closer to the claim to manage it."), true);
+            player.displayClientMessage(Msg.chat("claim.too_far"), true);
             return;
         }
         String msg = "";
@@ -410,52 +411,50 @@ public final class ClaimManager {
             case ADD_MEMBER -> {
                 String name = a.name().trim();
                 Optional<GameProfile> profile = server.getProfileCache() == null ? Optional.empty() : server.getProfileCache().get(name);
-                if (profile.isEmpty()) msg = "No player called '" + name + "' has joined this server.";
-                else if (profile.get().getId().equals(c.owner)) msg = "That's the owner.";
-                else if (c.members.containsKey(profile.get().getId())) msg = profile.get().getName() + " is already a member.";
+                if (profile.isEmpty()) msg = Msg.get("member.unknown", "player", name);
+                else if (profile.get().getId().equals(c.owner)) msg = Msg.get("member.is_owner");
+                else if (c.members.containsKey(profile.get().getId())) msg = Msg.get("member.already", "member", profile.get().getName());
                 else if (sharedClaim(c.owner, profile.get().getId(), c) != null) {
                     Claim shared = sharedClaim(c.owner, profile.get().getId(), c);
-                    msg = "Can't add " + profile.get().getName() + ": " + c.ownerName + " is a member of " + shared.ownerName
-                            + "'s claim, and so are they.";
+                    msg = Msg.get("member.shared", "member", profile.get().getName(), "owner", c.ownerName, "other", shared.ownerName);
                 }
                 else {
                     c.members.put(profile.get().getId(), new Claim.Member(profile.get().getName(), Claim.Role.MEMBER));
-                    msg = "Added " + profile.get().getName() + ".";
-                    notify(profile.get().getId(), "[Claims] You were added to " + c.ownerName + "'s claim.");
+                    msg = Msg.get("member.added", "member", profile.get().getName());
+                    notify(profile.get().getId(), Msg.raw("member.added_notice", "owner", c.ownerName));
                 }
             }
             case REMOVE_MEMBER -> {
                 Claim.Member m = c.members.get(a.target());
                 if (m == null) break;
-                if (m.role == Claim.Role.MANAGER && !ownerLevel) msg = "Only the owner can remove a manager.";
+                if (m.role == Claim.Role.MANAGER && !ownerLevel) msg = Msg.get("member.remove_manager_denied");
                 else {
                     c.members.remove(a.target());
                     mail.onMemberRemoved(c, a.target());
-                    msg = "Removed " + m.name + ".";
-                    notify(a.target(), "[Claims] You were removed from " + c.ownerName + "'s claim.");
+                    msg = Msg.get("member.removed", "member", m.name);
+                    notify(a.target(), Msg.raw("member.removed_notice", "owner", c.ownerName));
                 }
             }
             case PROMOTE, DEMOTE -> {
                 Claim.Member m = c.members.get(a.target());
                 if (m == null) break;
-                if (!ownerLevel) { msg = "Only the owner can change roles."; break; }
+                if (!ownerLevel) { msg = Msg.get("member.roles_denied"); break; }
                 boolean promote = a.kind() == ClaimAction.Kind.PROMOTE;
                 m.role = promote ? Claim.Role.MANAGER : Claim.Role.MEMBER;
-                msg = m.name + (promote ? " is now a manager." : " is now a regular member.");
-                notify(a.target(), "[Claims] " + c.ownerName + (promote ? " made you a manager of their claim." : " changed you to a regular member."));
+                msg = Msg.get(promote ? "member.promoted" : "member.demoted", "member", m.name);
+                notify(a.target(), Msg.raw(promote ? "member.promoted_notice" : "member.demoted_notice", "owner", c.ownerName));
             }
             case EXPAND_STONE -> {
                 Claim.Stone s = c.stoneAt(a.pos());
                 if (s == null) break;
-                if (!s.canExpand()) msg = "That stone is already at the maximum radius.";
+                if (!s.canExpand()) msg = Msg.get("stone.max_radius");
                 else {
                     Claim clash = overlapping(c, s, s.radiusAfterExpansion());
-                    if (clash != null) msg = "Can't expand: it would come within " + ClaimsConfig.MIN_GAP.get() / 16
-                            + " chunks of " + clash.ownerName + "'s claim.";
-                    else if (!Coins.pay(player, s.nextExpansionCost())) msg = "You don't have enough coins.";
+                    if (clash != null) msg = Msg.get("stone.expand_overlap", "chunks", ClaimsConfig.MIN_GAP.get() / 16, "owner", clash.ownerName);
+                    else if (!Coins.pay(player, s.nextExpansionCost())) msg = Msg.get("coins.not_enough");
                     else {
                         s.expansions++;
-                        msg = "Stone expanded to radius " + s.radius() + ".";
+                        msg = Msg.get("stone.expanded", "radius", s.radius());
                         showBorder(player, c);
                         syncAll();
                     }
@@ -463,19 +462,19 @@ public final class ClaimManager {
             }
             case TOGGLE_FIRE -> {
                 c.fireSpread = !c.fireSpread;
-                msg = c.fireSpread ? "Fire can now spread inside the claim." : "Fire spread is now blocked.";
+                msg = Msg.get(c.fireSpread ? "setting.fire.on" : "setting.fire.off");
             }
             case TOGGLE_USE -> {
                 c.publicUse = !c.publicUse;
-                msg = c.publicUse ? "Anyone can now use doors, buttons and levers in the claim." : "Doors, buttons and levers are now members-only.";
+                msg = Msg.get(c.publicUse ? "setting.use.on" : "setting.use.off");
             }
             case TOGGLE_ENDERMAN -> {
                 c.endermanGriefing = !c.endermanGriefing;
-                msg = c.endermanGriefing ? "Endermen can now move blocks inside the claim." : "Endermen are now blocked.";
+                msg = Msg.get(c.endermanGriefing ? "setting.enderman.on" : "setting.enderman.off");
             }
             case TOGGLE_PASSIVES -> {
                 c.protectPassives = !c.protectPassives;
-                msg = c.protectPassives ? "Passive mobs are now protected from non-members." : "Passive mobs are no longer protected.";
+                msg = Msg.get(c.protectPassives ? "setting.passives.on" : "setting.passives.off");
             }
             case BORDER_LONGER, BORDER_SHORTER -> {
                 int step = a.kind() == ClaimAction.Kind.BORDER_LONGER ? 1 : -1;
@@ -484,24 +483,24 @@ public final class ClaimManager {
             case REPAIR_STONE -> {
                 Claim.Stone s = c.stoneAt(a.pos());
                 if (s == null || !s.disabled) break;
-                if (!Coins.pay(player, s.repairCost())) { msg = "You don't have enough coins to repair it."; break; }
+                if (!Coins.pay(player, s.repairCost())) { msg = Msg.get("stone.repair_coins"); break; }
                 s.disabled = false;
                 s.disabledAt = 0;
                 s.hits = 0;
                 s.lastHitAt = System.currentTimeMillis();
                 updateStoneVisual(c, s);
-                msg = "Stone repaired - it protects its area again.";
-                notifyTrusted(c, "[Claims] " + player.getGameProfile().getName() + " repaired the Claim Stone at "
-                        + s.pos.getX() + ", " + s.pos.getZ() + ".", player.getUUID());
+                msg = Msg.get("stone.repaired");
+                notifyTrusted(c, Msg.raw("stone.repaired_notice", "player", player.getGameProfile().getName(),
+                        "x", s.pos.getX(), "z", s.pos.getZ()), player.getUUID());
                 syncAll();
             }
             case SHOW_BORDER -> showBorder(player, c);
             case TRANSFER -> {
-                if (!ownerLevel) { msg = "Only the owner can hand over the claim."; break; }
+                if (!ownerLevel) { msg = Msg.get("transfer.denied"); break; }
                 Claim.Member m = c.members.get(a.target());
                 if (m == null) break;
                 String why = transfer(c, a.target(), m.name);
-                msg = why != null ? why : m.name + " now owns this claim. You're a manager of it.";
+                msg = why != null ? why : Msg.get("transfer.done", "member", m.name);
             }
             case CYCLE_COLOR -> {
                 int i = MAP_COLORS.length - 1;
@@ -523,9 +522,9 @@ public final class ClaimManager {
      * can't, or null on success. Used by the claim screen and {@code /claims transfer}.
      */
     public @Nullable String transfer(Claim c, UUID newOwner, String newOwnerName) {
-        if (c.owner.equals(newOwner)) return newOwnerName + " already owns it.";
+        if (c.owner.equals(newOwner)) return Msg.get("transfer.already_owner", "member", newOwnerName);
         for (Claim other : data().claims.values()) {
-            if (other != c && other.owner.equals(newOwner)) return newOwnerName + " already owns a claim (one claim per player).";
+            if (other != c && other.owner.equals(newOwner)) return Msg.get("transfer.has_claim", "member", newOwnerName);
         }
         UUID old = c.owner;
         String oldName = c.ownerName;
@@ -535,8 +534,8 @@ public final class ClaimManager {
         c.members.put(old, new Claim.Member(oldName, Claim.Role.MANAGER));
         data().setDirty();
         syncAll();
-        notify(newOwner, "[Claims] You are now the owner of " + oldName + "'s former claim.");
-        notifyTrusted(c, "[Claims] " + newOwnerName + " now owns the claim (handed over by " + oldName + ").", newOwner);
+        notify(newOwner, Msg.raw("transfer.new_owner_notice", "owner", oldName));
+        notifyTrusted(c, Msg.raw("transfer.notice", "member", newOwnerName, "owner", oldName), newOwner);
         return null;
     }
 
@@ -557,8 +556,8 @@ public final class ClaimManager {
                 }
             }
         }
-        for (Warrant w : List.copyOf(data().warrants)) if (w.claimId.equals(c.id)) cancelWarrant(w, "the claim was removed by an admin. Coins refunded.");
-        notifyTrusted(c, "[Claims] An admin removed " + c.ownerName + "'s claim.", null);
+        for (Warrant w : List.copyOf(data().warrants)) if (w.claimId.equals(c.id)) cancelWarrant(w, Msg.get("warrant.reason.admin_removed"));
+        notifyTrusted(c, Msg.raw("claim.admin_removed", "owner", c.ownerName), null);
         data().setDirty();
         syncAll();
     }
@@ -687,7 +686,7 @@ public final class ClaimManager {
     /** Messages every online owner/member of the claim (except {@code skip}). */
     public void notifyTrusted(Claim c, String text, @Nullable UUID skip) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (c.isTrusted(p.getUUID()) && !p.getUUID().equals(skip)) p.sendSystemMessage(Component.literal(text));
+            if (c.isTrusted(p.getUUID()) && !p.getUUID().equals(skip)) p.sendSystemMessage(Msg.format(text));
         }
     }
 
@@ -743,24 +742,19 @@ public final class ClaimManager {
             s.disabledAt = System.currentTimeMillis();
             updateStoneVisual(c, s);
             int hours = ClaimsConfig.DISABLED_BREAK_HOURS.get();
-            notifyTrusted(c, "[Claims] " + attacker + " DISABLED your Claim Stone at " + s.pos.getX() + ", " + s.pos.getZ()
-                    + ". Its area is unprotected until a member repairs it (right-click any stone). Unrepaired, it breaks in "
-                    + hours + " hours.", null);
-            mail.postSystemTo(c, c.owner, "Claim Stone disabled",
-                    attacker + "'s siege disabled your Claim Stone at " + s.pos.getX() + ", " + s.pos.getY() + ", " + s.pos.getZ()
-                            + ". Its area is unprotected. Any member can repair it from the Stones tab; if nobody does within "
-                            + hours + " hours, the stone breaks for good.", s.pos);
+            notifyTrusted(c, Msg.raw("siege.disabled_notice", "attacker", attacker, "x", s.pos.getX(), "z", s.pos.getZ(), "hours", hours), null);
+            mail.postSystemTo(c, c.owner, Msg.get("siege.disabled_mail.subject"),
+                    Msg.get("siege.disabled_mail.body", "attacker", attacker, "x", s.pos.getX(), "y", s.pos.getY(), "z", s.pos.getZ(),
+                            "hours", hours), s.pos);
             syncAll();
         } else {
-            notifyTrusted(c, "[Claims] " + attacker + "'s siege on your Claim Stone at " + s.pos.getX() + ", " + s.pos.getZ()
-                    + " succeeded (" + s.hits + "/" + need + " hits).", null);
+            notifyTrusted(c, Msg.raw("siege.hit_notice", "attacker", attacker, "x", s.pos.getX(), "z", s.pos.getZ(),
+                    "hits", s.hits, "needed", need), null);
         }
         if (!anyTrustedOnline(c)) {
             // Nobody saw it happen: leave a report in the mailbox.
-            mail.postSystem(c, "Siege report", attacker + "'s siege on the Claim Stone at " + s.pos.getX() + ", " + s.pos.getZ()
-                    + " succeeded while everyone was away. " + (s.disabled
-                    ? "The stone is DISABLED and its area is unprotected until a member repairs it."
-                    : "It has taken " + s.hits + " of " + need + " hits."));
+            mail.postSystem(c, Msg.get("siege.report.subject"), Msg.get("siege.report.body", "attacker", attacker, "x", s.pos.getX(), "z", s.pos.getZ())
+                    + (s.disabled ? Msg.get("siege.report.disabled") : Msg.get("siege.report.hits", "hits", s.hits, "needed", need)));
         }
         data().setDirty();
     }
@@ -787,11 +781,10 @@ public final class ClaimManager {
             if (ClaimsRegistry.isClaimStone(level.getBlockState(s.pos))) level.removeBlock(s.pos, false); // -> onStoneRemoved
             if (c.hasStone(s.pos)) onStoneRemoved(level, s.pos);
             level.playSound(null, s.pos, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.BLOCKS, 2.0F, 0.6F);
-            String text = "Your disabled Claim Stone at " + s.pos.getX() + ", " + s.pos.getY() + ", " + s.pos.getZ()
-                    + " wasn't repaired within " + ClaimsConfig.DISABLED_BREAK_HOURS.get() + " hours and has broken.";
-            notifyTrusted(c, "[Claims] " + text, null);
-            notify(c.owner, "[Claims] " + text);
-            if (data().claims.containsKey(c.id)) mail.postSystemTo(c, c.owner, "Claim Stone broke", text, s.pos);
+            String text = Msg.raw("stone.broke", "x", s.pos.getX(), "y", s.pos.getY(), "z", s.pos.getZ(), "hours", ClaimsConfig.DISABLED_BREAK_HOURS.get());
+            notifyTrusted(c, Msg.raw("stone.broke_prefix") + text, null);
+            notify(c.owner, Msg.raw("stone.broke_prefix") + text);
+            if (data().claims.containsKey(c.id)) mail.postSystemTo(c, c.owner, Msg.get("stone.broke_mail.subject"), Msg.strip(text), s.pos);
         }
     }
 
@@ -814,7 +807,7 @@ public final class ClaimManager {
 
     public void notify(UUID player, String text) {
         ServerPlayer p = server.getPlayerList().getPlayer(player);
-        if (p != null) p.sendSystemMessage(Component.literal(text));
+        if (p != null) p.sendSystemMessage(Msg.format(text));
     }
 
     static boolean nearClaim(ServerPlayer player, Claim c) {
@@ -859,7 +852,7 @@ public final class ClaimManager {
     public void cancelWarrant(Warrant w, String reason) {
         if (!data().warrants.remove(w)) return;
         refund(w.attacker, w.paid);
-        notify(w.attacker, "[Siege] Warrant on " + ownerNameOf(w.claimId) + "'s claim cancelled: " + reason);
+        notify(w.attacker, Msg.raw("warrant.cancelled", "owner", ownerNameOf(w.claimId), "reason", reason));
         data().setDirty();
     }
 
@@ -871,7 +864,7 @@ public final class ClaimManager {
 
     private String ownerNameOf(UUID claimId) {
         Claim c = claim(claimId);
-        return c == null ? "a removed" : c.ownerName;
+        return c == null ? Msg.get("warrant.unknown_owner") : c.ownerName;
     }
 
     /**
@@ -888,23 +881,22 @@ public final class ClaimManager {
         for (Warrant w : List.copyOf(ws)) {
             Claim c = claim(w.claimId);
             Claim.Stone s = c == null ? null : c.stoneAt(w.stone);
-            if (s == null || s.disabled) { cancelWarrant(w, "the target stone is gone or already disabled. Coins refunded."); continue; }
+            if (s == null || s.disabled) { cancelWarrant(w, Msg.get("warrant.reason.stone_gone")); continue; }
             ServerLevel level = server.getLevel(w.dimension);
             boolean loaded = level != null && level.isLoaded(w.engine);
             SiegeEngineBlockEntity engine = loaded && level.getBlockEntity(w.engine) instanceof SiegeEngineBlockEntity be ? be : null;
-            if (loaded && engine == null) { cancelWarrant(w, "the Siege Engine is gone. Coins refunded."); continue; }
+            if (loaded && engine == null) { cancelWarrant(w, Msg.get("warrant.reason.engine_gone")); continue; }
             if (!w.armed()) {
                 if (now - w.createdAt > expiry) {
-                    cancelWarrant(w, "nobody from the claim came online within " + ClaimsConfig.WARRANT_EXPIRY_HOURS.get() + " hours. Coins refunded.");
+                    cancelWarrant(w, Msg.get("warrant.reason.expired", "hours", ClaimsConfig.WARRANT_EXPIRY_HOURS.get()));
                     continue;
                 }
                 if (engine != null && anyTrustedOnline(c)) {
                     w.armedAt = now + warning * 1000L;
                     data().setDirty();
-                    notifyTrusted(c, "[Claims] WARNING: " + w.attackerName + "'s Siege Engine at " + w.engine.getX() + ", " + w.engine.getY() + ", "
-                            + w.engine.getZ() + " has a siege warrant on your Claim Stone at " + s.pos.getX() + ", " + s.pos.getZ()
-                            + ". The attack starts in " + warning + " seconds, even if you log off. Break the engine or cut its power to stop it.", null);
-                    notify(w.attacker, "[Siege] Someone from " + c.ownerName + "'s claim is online. Your warrant's attack starts in " + warning + " seconds.");
+                    notifyTrusted(c, Msg.raw("warrant.armed_defenders", "attacker", w.attackerName, "x", w.engine.getX(), "y", w.engine.getY(),
+                            "z", w.engine.getZ(), "sx", s.pos.getX(), "sz", s.pos.getZ(), "seconds", warning), null);
+                    notify(w.attacker, Msg.raw("warrant.armed_attacker", "owner", c.ownerName, "seconds", warning));
                 }
             } else if (now >= w.armedAt) {
                 if (engine == null) {
@@ -926,15 +918,14 @@ public final class ClaimManager {
         if (owed != null && owed > 0) {
             Coins.give(player, owed);
             data().setDirty();
-            player.sendSystemMessage(Component.literal("[Siege] You were refunded coins while you were away."));
+            player.sendSystemMessage(Msg.chat("refund.login"));
         }
         // Unread-mail notice after 30 s, so it isn't lost in the burst of login chat.
         pendingMailNotices.put(player.getUUID(), server.getTickCount() + MAIL_NOTICE_DELAY_TICKS);
         for (Warrant w : data().warrants) {
             Claim c = claim(w.claimId);
             if (c != null && c.isTrusted(player.getUUID()) && !w.armed()) {
-                player.sendSystemMessage(Component.literal("[Claims] " + w.attackerName + " has a siege warrant on your Claim Stone at "
-                        + w.stone.getX() + ", " + w.stone.getZ() + ". If their Siege Engine is loaded, the attack is announced and starts shortly."));
+                player.sendSystemMessage(Msg.chat("warrant.login", "attacker", w.attackerName, "x", w.stone.getX(), "z", w.stone.getZ()));
             }
         }
     }
@@ -995,7 +986,7 @@ public final class ClaimManager {
         Integer last = lastCannonNotice.get(player.getUUID());
         if (last != null && now - last < 60) return;
         lastCannonNotice.put(player.getUUID(), now);
-        player.displayClientMessage(Component.translatable("message.creatorium_claims.cannon_blocked", claim.ownerName), true);
+        player.displayClientMessage(Msg.chat("claim.cannon_blocked", "owner", claim.ownerName), true);
     }
 
     /** Redraws active borders twice a second (particles only live ~1 second). */

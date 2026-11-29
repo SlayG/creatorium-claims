@@ -7,7 +7,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ClaimsNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("8");
+        PayloadRegistrar r = event.registrar("9");
         r.playToServer(ClaimAction.TYPE, ClaimAction.STREAM_CODEC, (payload, ctx) -> {
             if (ctx.player() instanceof ServerPlayer sp) ClaimManager.get(sp.server).handle(sp, payload);
         });
@@ -36,6 +36,8 @@ public final class ClaimsNetwork {
                 (payload, ctx) -> dev.curatorium.claims.client.SiegeScreen.onSnapshot(payload));
         r.playToClient(ClaimsSync.TYPE, ClaimsSync.STREAM_CODEC,
                 (payload, ctx) -> dev.curatorium.claims.client.ClientClaims.receive(payload));
+        r.playToClient(ClaimsTextPayload.TYPE, ClaimsTextPayload.STREAM_CODEC,
+                (payload, ctx) -> dev.curatorium.claims.text.Msg.use(payload.texts()));
         r.playToClient(ClaimSnapshot.TYPE, ClaimSnapshot.STREAM_CODEC,
                 (payload, ctx) -> dev.curatorium.claims.client.ClaimScreen.onSnapshot(payload));
     }

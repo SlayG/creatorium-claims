@@ -28,6 +28,9 @@ public final class ClaimsClient {
                 .factory(com.simibubi.create.content.kinetics.base.SingleAxisRotatingVisual::shaft)
                 .skipVanillaRender(be -> false)
                 .apply());
+        // A server's texts (messages.properties) shouldn't carry over to the next server or singleplayer.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut.class, e -> dev.curatorium.claims.text.Msg.reset());
     }
 
     private ClaimsClient() {}

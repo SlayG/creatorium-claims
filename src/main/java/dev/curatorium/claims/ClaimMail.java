@@ -1,5 +1,6 @@
 package dev.curatorium.claims;
 
+import dev.curatorium.claims.text.Msg;
 import dev.curatorium.claims.data.Claim;
 import dev.curatorium.claims.data.ClaimData;
 import dev.curatorium.claims.data.Coins;
@@ -63,7 +64,7 @@ public final class ClaimMail {
         if (id == null) return "Everyone";
         if (c.owner.equals(id)) return c.ownerName;
         Claim.Member m = c.members.get(id);
-        return m != null ? m.name : "(former member)";
+        return m != null ? m.name : Msg.get("mail.former_member");
     }
 
     // ------------------------------------------------------------------ snapshot
@@ -92,7 +93,7 @@ public final class ClaimMail {
                 boolean fromMember = !m.isSystem() && c.isTrusted(m.from) && !m.from.equals(me);
                 List<ItemStack> items = new ArrayList<>();
                 for (ItemStack s : m.items) if (!s.isEmpty()) items.add(s.copy());
-                msgs.add(new MailSnapshot.Message(m.id, m.fromName + (m.isSystem() || c.isTrusted(m.from) ? "" : " (visitor)"),
+                msgs.add(new MailSnapshot.Message(m.id, m.fromName + (m.isSystem() || c.isTrusted(m.from) ? "" : Msg.get("mail.visitor_suffix")),
                         nameOf(c, m.to), m.subject, m.body, Math.max(0, (now - m.sentAt) / 1000), items, !m.readBy.contains(me),
                         sentByMe || canDelete(player, c, m), sentByMe ? MailAction.EVERYONE : fromMember ? m.from : MailAction.EVERYONE,
                         sentByMe, !sentByMe, m.pos, m.posDimension));
@@ -119,7 +120,7 @@ public final class ClaimMail {
                 : player.position().distanceToSqr(a.stone().getX() + 0.5, a.stone().getY() + 0.5, a.stone().getZ() + 0.5)
                         <= OUTSIDER_REACH * OUTSIDER_REACH;
         if (!near) {
-            player.displayClientMessage(Component.literal("Move closer to the Claim Stone to use the mailbox."), true);
+            player.displayClientMessage(Msg.chat("mail.too_far"), true);
             return;
         }
         String msg = "";
@@ -130,7 +131,7 @@ public final class ClaimMail {
             case SEND -> {
                 String why = sendMail(player, c, a);
                 sent = why == null;
-                msg = sent ? "Message sent." : why;
+                msg = sent ? Msg.get("mail.sent") : why;
             }
             case READ -> {
                 Mail m = find(box, a.mail());
@@ -148,7 +149,7 @@ public final class ClaimMail {
                 }
                 m.items.clear();
                 data().setDirty();
-                msg = n == 0 ? "" : "Took the attached items.";
+                msg = n == 0 ? "" : Msg.get("mail.took_items");
             }
             case DELETE -> {
                 Mail m = find(box, a.mail());
@@ -157,16 +158,16 @@ public final class ClaimMail {
                     // Sender tidying their sent view: the recipient keeps it.
                     m.hiddenBy.add(player.getUUID());
                     data().setDirty();
-                    msg = "Removed from your view.";
+                    msg = Msg.get("mail.hidden");
                     break;
                 }
                 if (!canRead(player.getUUID(), m)) break;
-                if (!canDelete(player, c, m)) msg = "Only managers or its writer can delete a message to everyone.";
-                else if (m.hasItems()) msg = "Take the attached items first.";
+                if (!canDelete(player, c, m)) msg = Msg.get("mail.delete_denied");
+                else if (m.hasItems()) msg = Msg.get("mail.take_items_first");
                 else {
                     box.remove(m);
                     data().setDirty();
-                    msg = "Message deleted.";
+                    msg = Msg.get("mail.deleted");
                 }
             }
         }
@@ -186,30 +187,30 @@ public final class ClaimMail {
         String subject = a.subject().strip();
         String body = a.body().strip();
         if (subject.length() > MailAction.MAX_SUBJECT) subject = subject.substring(0, MailAction.MAX_SUBJECT);
-        if (body.length() > ClaimsConfig.MAIL_MAX_LENGTH.get()) return "The message is too long (max " + ClaimsConfig.MAIL_MAX_LENGTH.get() + " characters).";
+        if (body.length() > ClaimsConfig.MAIL_MAX_LENGTH.get()) return Msg.get("mail.too_long", "max", ClaimsConfig.MAIL_MAX_LENGTH.get());
 
         UUID to = MailAction.EVERYONE.equals(a.to()) ? null : a.to();
-        if (to != null && !c.isTrusted(to)) return "That player isn't in this claim any more.";
+        if (to != null && !c.isTrusted(to)) return Msg.get("mail.recipient_left");
 
         // Validate the attachments before taking anything.
         Inventory inv = player.getInventory();
         Set<Integer> slots = new HashSet<>();
         for (int slot : a.slots()) {
-            if (slot < 0 || slot >= inv.items.size() || !slots.add(slot)) return "Invalid attachment.";
-            if (inv.items.get(slot).isEmpty()) return "An attached item is no longer in your inventory.";
+            if (slot < 0 || slot >= inv.items.size() || !slots.add(slot)) return Msg.get("mail.bad_attachment");
+            if (inv.items.get(slot).isEmpty()) return Msg.get("mail.attachment_gone");
         }
-        if (slots.size() > Mail.MAX_ITEMS) return "You can attach at most " + Mail.MAX_ITEMS + " items.";
-        if (subject.isEmpty() && body.isEmpty() && slots.isEmpty()) return "Write something or attach an item first.";
+        if (slots.size() > Mail.MAX_ITEMS) return Msg.get("mail.too_many_items", "max", Mail.MAX_ITEMS);
+        if (subject.isEmpty() && body.isEmpty() && slots.isEmpty()) return Msg.get("mail.empty");
 
-        if (box.size() >= ClaimsConfig.MAIL_MAX_MESSAGES.get()) return "This mailbox is full.";
+        if (box.size() >= ClaimsConfig.MAIL_MAX_MESSAGES.get()) return Msg.get("mail.box_full");
         if (!member) {
             long mine = box.stream().filter(m -> m.from.equals(me)).count();
-            if (mine >= ClaimsConfig.MAIL_MAX_FROM_OUTSIDER.get()) return "You already have " + mine + " messages waiting in this mailbox.";
-            if (!Coins.pay(player, ClaimsConfig.MAIL_POSTAGE.get())) return "You can't afford the postage.";
+            if (mine >= ClaimsConfig.MAIL_MAX_FROM_OUTSIDER.get()) return Msg.get("mail.outsider_limit", "count", mine);
+            if (!Coins.pay(player, ClaimsConfig.MAIL_POSTAGE.get())) return Msg.get("mail.postage");
         }
 
         Mail m = new Mail(UUID.randomUUID(), me, player.getGameProfile().getName(), to,
-                subject.isEmpty() ? "(no subject)" : subject, body, System.currentTimeMillis());
+                subject.isEmpty() ? Msg.get("mail.no_subject") : subject, body, System.currentTimeMillis());
         for (int slot : a.slots()) {
             m.items.add(inv.items.get(slot).copy());
             inv.items.set(slot, ItemStack.EMPTY);
@@ -224,8 +225,8 @@ public final class ClaimMail {
 
     /** Tells online recipients a message arrived. */
     private void announce(Claim c, Mail m) {
-        String text = "[Mail] New message from " + m.fromName + " in " + c.ownerName + "'s claim mailbox: " + m.subject
-                + (m.hasItems() ? " (with items)" : "");
+        String text = Msg.raw("mail.new_notice", "player", m.fromName, "owner", c.ownerName, "subject", m.subject,
+                "items", m.hasItems() ? Msg.raw("mail.with_items") : "");
         if (m.to != null) {
             if (!m.to.equals(m.from)) claims.notify(m.to, text);
         } else {
@@ -247,14 +248,14 @@ public final class ClaimMail {
                 if (box.get(i).isSystem() && !box.get(i).hasItems()) { box.remove(i); break; }
             }
         }
-        Mail m = new Mail(UUID.randomUUID(), Mail.SYSTEM, "Claim Stone", to, subject, body, System.currentTimeMillis());
+        Mail m = new Mail(UUID.randomUUID(), Mail.SYSTEM, Msg.get("mail.system_sender"), to, subject, body, System.currentTimeMillis());
         if (about != null) {
             m.pos = about.immutable();
             m.posDimension = c.dimension.location().toString();
         }
         box.add(m);
         data().setDirty();
-        if (to != null) claims.notify(to, "[Mail] New message in your claim mailbox: " + subject);
+        if (to != null) claims.notify(to, Msg.raw("mail.new_system_notice", "subject", subject));
     }
 
     // ------------------------------------------------------------------ claim lifecycle
@@ -297,8 +298,7 @@ public final class ClaimMail {
         for (Claim c : data().claims.values()) {
             if (!c.isTrusted(player.getUUID())) continue;
             int n = unreadFor(player.getUUID(), c);
-            if (n > 0) player.sendSystemMessage(Component.literal("[Mail] You have " + n + " unread message" + (n == 1 ? "" : "s")
-                    + " in " + c.ownerName + "'s claim mailbox. Right-click any of its Claim Stones to read them."));
+            if (n > 0) player.sendSystemMessage(Msg.chat(n == 1 ? "mail.login_one" : "mail.login_many", "count", n, "owner", c.ownerName));
         }
     }
 }

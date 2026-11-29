@@ -1,5 +1,6 @@
 package dev.curatorium.claims;
 
+import dev.curatorium.claims.text.Msg;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -49,7 +50,7 @@ import net.minecraft.util.Mth;
  */
 public final class ClaimsCommands {
     private static final int PAGE = 8;
-    private static final SimpleCommandExceptionType NO_CLAIM = new SimpleCommandExceptionType(Component.literal("No claim owned by that player."));
+    private static final SimpleCommandExceptionType NO_CLAIM = new SimpleCommandExceptionType(Msg.component("command.no_claim"));
 
     private static final SuggestionProvider<CommandSourceStack> OWNERS = (ctx, b) -> SharedSuggestionProvider.suggest(
             ClaimManager.get(ctx.getSource().getServer()).allClaims().stream().map(c -> c.ownerName).toList(), b);
@@ -59,6 +60,7 @@ public final class ClaimsCommands {
     public static void register(CommandDispatcher<CommandSourceStack> d) {
         d.register(Commands.literal("claims").requires(s -> s.hasPermission(2))
                 .then(Commands.literal("bypass").executes(ClaimsCommands::bypass))
+                .then(Commands.literal("reload").executes(ClaimsCommands::reload))
                 .then(Commands.literal("list").executes(c -> list(c, 1))
                         .then(Commands.argument("page", IntegerArgumentType.integer(1)).executes(c -> list(c, IntegerArgumentType.getInteger(c, "page")))))
                 .then(Commands.literal("info").executes(ClaimsCommands::infoHere)
@@ -98,19 +100,27 @@ public final class ClaimsCommands {
     }
 
     private static void ok(CommandSourceStack src, String text) {
-        src.sendSuccess(() -> Component.literal(text), true);
+        src.sendSuccess(() -> Msg.format(text), true);
+    }
+
+    /** /claims reload: re-reads messages.properties and sends it to everyone online. */
+    private static int reload(CommandContext<CommandSourceStack> c) {
+        int changed = dev.curatorium.claims.text.MessagesFile.load();
+        dev.curatorium.claims.text.MessagesFile.sendAll(c.getSource().getServer());
+        c.getSource().sendSuccess(() -> Msg.chat("command.reload", "changed", changed), true);
+        return 1;
     }
 
     private static MutableComponent tpLink(Claim c) {
-        return Component.literal("[tp]").withStyle(Style.EMPTY.withColor(ChatFormatting.AQUA)
+        return Msg.component("command.tp_link").withStyle(Style.EMPTY.withColor(ChatFormatting.AQUA)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/claims tp " + c.ownerName))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Teleport to the claim"))));
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Msg.component("command.tp_hover"))));
     }
 
     private static MutableComponent infoLink(Claim c) {
         return Component.literal(c.ownerName).withStyle(Style.EMPTY.withColor(ChatFormatting.GOLD)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/claims info " + c.ownerName))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Show details"))));
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Msg.component("command.info_hover"))));
     }
 
     // ------------------------------------------------------------------ commands
@@ -118,13 +128,11 @@ public final class ClaimsCommands {
     private static int bypass(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
         if (!ClaimsConfig.OPS_BYPASS.get()) {
-            c.getSource().sendFailure(Component.literal("Bypass is disabled in the server config (opsBypass)."));
+            c.getSource().sendFailure(Msg.chat("command.bypass_disabled"));
             return 0;
         }
         boolean on = manager(c).toggleBypass(p);
-        c.getSource().sendSuccess(() -> Component.literal(on
-                ? "Claim bypass ON: you ignore every claim and can manage any Claim Stone. Run again to turn it off."
-                : "Claim bypass OFF: claims apply to you like anyone else."), false);
+        c.getSource().sendSuccess(() -> Msg.chat(on ? "command.bypass_on" : "command.bypass_off"), false);
         return 1;
     }
 
@@ -134,18 +142,21 @@ public final class ClaimsCommands {
         int pages = Math.max(1, (all.size() + PAGE - 1) / PAGE);
         int p = Mth.clamp(page, 1, pages);
         CommandSourceStack src = c.getSource();
-        src.sendSuccess(() -> Component.literal("Claims (" + all.size() + ") - page " + p + "/" + pages).withStyle(ChatFormatting.YELLOW), false);
+        src.sendSuccess(() -> Msg.chat("command.list.header", "count", all.size(), "page", p, "pages", pages).withStyle(ChatFormatting.YELLOW), false);
         for (Claim claim : all.subList((p - 1) * PAGE, Math.min(all.size(), p * PAGE))) {
             BlockPos at = claim.stones.isEmpty() ? BlockPos.ZERO : claim.stones.get(0).pos;
             long disabled = claim.stones.stream().filter(s -> s.disabled).count();
-            MutableComponent line = Component.literal(" ").append(infoLink(claim)).append(Component.literal(
-                    "  " + claim.dimension.location().getPath() + " " + at.getX() + ", " + at.getZ() + "  " + claim.stones.size() + " stone"
-                            + (claim.stones.size() == 1 ? "" : "s") + (disabled > 0 ? " (" + disabled + " disabled)" : "") + ", "
-                            + claim.members.size() + " member" + (claim.members.size() == 1 ? "" : "s") + "  ").withStyle(ChatFormatting.GRAY))
+            int stones = claim.stones.size(), members = claim.members.size();
+            MutableComponent line = Component.literal(" ").append(infoLink(claim)).append(Msg.chat("command.list.line",
+                    "dimension", claim.dimension.location().getPath(), "x", at.getX(), "z", at.getZ(),
+                    "stones", Msg.raw(stones == 1 ? "command.list.stones_one" : "command.list.stones_many", "count", stones),
+                    "disabled", disabled > 0 ? Msg.raw("command.list.disabled", "count", disabled) : "",
+                    "members", Msg.raw(members == 1 ? "command.list.members_one" : "command.list.members_many", "count", members))
+                    .withStyle(ChatFormatting.GRAY))
                     .append(tpLink(claim));
             src.sendSuccess(() -> line, false);
         }
-        if (p < pages) src.sendSuccess(() -> Component.literal(" Next page: /claims list " + (p + 1)).withStyle(ChatFormatting.DARK_GRAY), false);
+        if (p < pages) src.sendSuccess(() -> Component.literal(" ").append(Msg.chat("command.list.next", "page", p + 1)).withStyle(ChatFormatting.DARK_GRAY), false);
         return all.size();
     }
 
@@ -154,7 +165,7 @@ public final class ClaimsCommands {
         ServerLevel level = src.getLevel();
         Claim claim = manager(c).claimAt(level.dimension(), Mth.floor(src.getPosition().x), Mth.floor(src.getPosition().z));
         if (claim == null) {
-            src.sendFailure(Component.literal("You're not inside a claim. Use /claims info <owner>."));
+            src.sendFailure(Msg.chat("command.info.not_in_claim"));
             return 0;
         }
         return info(src, claim);
@@ -163,22 +174,24 @@ public final class ClaimsCommands {
     private static int info(CommandSourceStack src, Claim c) {
         ClaimManager m = ClaimManager.get(src.getServer());
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal(c.ownerName + "'s claim ").withStyle(ChatFormatting.YELLOW).append(tpLink(c)));
-        lines.add(Component.literal(" Dimension: " + c.dimension.location() + "   Claim id: " + c.id).withStyle(ChatFormatting.GRAY));
+        lines.add(Msg.chat("command.info.title", "owner", c.ownerName).withStyle(ChatFormatting.YELLOW).append(tpLink(c)));
+        lines.add(Msg.chat("command.info.dimension", "dimension", c.dimension.location(), "id", c.id).withStyle(ChatFormatting.GRAY));
         StringBuilder mem = new StringBuilder();
-        c.members.values().forEach(x -> mem.append(mem.isEmpty() ? "" : ", ").append(x.name).append(x.role == Claim.Role.MANAGER ? " (manager)" : ""));
-        lines.add(Component.literal(" Members: " + (mem.isEmpty() ? "none" : mem)).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.literal(" Settings: passive mobs " + (c.protectPassives ? "protected" : "open") + ", fire spread "
-                + (c.fireSpread ? "on" : "off") + ", endermen " + (c.endermanGriefing ? "on" : "off")
-                + ", doors & switches " + (c.publicUse ? "anyone" : "members only")).withStyle(ChatFormatting.GRAY));
+        c.members.values().forEach(x -> mem.append(mem.isEmpty() ? "" : ", ").append(x.name).append(x.role == Claim.Role.MANAGER ? Msg.get("command.info.manager_suffix") : ""));
+        lines.add(Msg.chat("command.info.members", "members", mem.isEmpty() ? Msg.get("command.info.none") : mem).withStyle(ChatFormatting.GRAY));
+        lines.add(Msg.chat("command.info.settings",
+                "passives", Msg.get(c.protectPassives ? "command.info.protected" : "command.info.open"),
+                "fire", Msg.get(c.fireSpread ? "command.info.on" : "command.info.off"),
+                "endermen", Msg.get(c.endermanGriefing ? "command.info.on" : "command.info.off"),
+                "doors", Msg.get(c.publicUse ? "command.info.anyone" : "command.info.members_only")).withStyle(ChatFormatting.GRAY));
         for (Claim.Stone s : c.stones) {
-            lines.add(Component.literal(" Stone " + s.pos.getX() + ", " + s.pos.getY() + ", " + s.pos.getZ() + "  radius " + s.radius()
-                    + "  hits " + s.hits + "/" + ClaimsConfig.HITS_TO_DISABLE.get() + (s.disabled ? "  DISABLED" : ""))
+            lines.add(Msg.chat("command.info.stone", "x", s.pos.getX(), "y", s.pos.getY(), "z", s.pos.getZ(), "radius", s.radius(),
+                    "hits", s.hits, "needed", ClaimsConfig.HITS_TO_DISABLE.get(), "disabled", s.disabled ? Msg.raw("command.info.disabled") : "")
                     .withStyle(s.disabled ? ChatFormatting.RED : ChatFormatting.GRAY));
         }
         int attacks = SiegeEngineBlockEntity.attacksOn(c.id).size();
         long warrants = m.warrantsOn(c.id);
-        lines.add(Component.literal(" Mailbox: " + m.mail().count(c) + " messages   Active attacks: " + attacks + "   Warrants: " + warrants)
+        lines.add(Msg.chat("command.info.mailbox", "messages", m.mail().count(c), "attacks", attacks, "warrants", warrants)
                 .withStyle(ChatFormatting.GRAY));
         for (Component l : lines) src.sendSuccess(() -> l, false);
         return 1;
@@ -191,7 +204,7 @@ public final class ClaimsCommands {
         if (level == null || claim.stones.isEmpty()) throw NO_CLAIM.create();
         BlockPos s = claim.stones.get(0).pos;
         p.teleportTo(level, s.getX() + 0.5, s.getY() + 1, s.getZ() + 1.5, p.getYRot(), p.getXRot());
-        ok(c.getSource(), "Teleported to " + claim.ownerName + "'s claim.");
+        ok(c.getSource(), Msg.raw("command.tp", "owner", claim.ownerName));
         return 1;
     }
 
@@ -200,7 +213,7 @@ public final class ClaimsCommands {
         GameProfile to = single(GameProfileArgument.getGameProfiles(c, "player"));
         String why = manager(c).transfer(claim, to.getId(), to.getName());
         if (why != null) { c.getSource().sendFailure(Component.literal(why)); return 0; }
-        ok(c.getSource(), to.getName() + " now owns the claim. The previous owner is a manager of it.");
+        ok(c.getSource(), Msg.raw("command.transfer", "player", to.getName()));
         return 1;
     }
 
@@ -208,12 +221,12 @@ public final class ClaimsCommands {
         Claim claim = claim(c);
         GameProfile who = single(GameProfileArgument.getGameProfiles(c, "player"));
         if (claim.owner.equals(who.getId()) || claim.members.containsKey(who.getId())) {
-            c.getSource().sendFailure(Component.literal(who.getName() + " already belongs to that claim."));
+            c.getSource().sendFailure(Msg.chat("command.member.already", "player", who.getName()));
             return 0;
         }
         claim.members.put(who.getId(), new Claim.Member(who.getName(), Claim.Role.MEMBER));
         manager(c).changed();
-        ok(c.getSource(), "Added " + who.getName() + " to " + claim.ownerName + "'s claim.");
+        ok(c.getSource(), Msg.raw("command.member.added", "player", who.getName(), "owner", claim.ownerName));
         return 1;
     }
 
@@ -222,18 +235,18 @@ public final class ClaimsCommands {
         String name = StringArgumentType.getString(c, "player");
         UUID id = null;
         for (var e : claim.members.entrySet()) if (e.getValue().name.equalsIgnoreCase(name)) id = e.getKey();
-        if (id == null) { c.getSource().sendFailure(Component.literal(name + " isn't a member of that claim.")); return 0; }
+        if (id == null) { c.getSource().sendFailure(Msg.chat("command.member.not_member", "player", name)); return 0; }
         claim.members.remove(id);
         manager(c).mail().onMemberRemoved(claim, id);
         manager(c).changed();
-        ok(c.getSource(), "Removed " + name + " from " + claim.ownerName + "'s claim.");
+        ok(c.getSource(), Msg.raw("command.member.removed", "player", name, "owner", claim.ownerName));
         return 1;
     }
 
     private static int repair(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Claim claim = claim(c);
         int n = manager(c).repairAll(claim);
-        ok(c.getSource(), "Cleared siege damage on " + n + " stone" + (n == 1 ? "" : "s") + " of " + claim.ownerName + "'s claim.");
+        ok(c.getSource(), Msg.raw(n == 1 ? "command.repair_one" : "command.repair_many", "count", n, "owner", claim.ownerName));
         return n;
     }
 
@@ -244,26 +257,24 @@ public final class ClaimsCommands {
             be.adminStop();
             attacks++;
         }
-        int warrants = manager(c).cancelWarrantsOn(claim.id, "an admin called it off. Coins refunded.");
-        ok(c.getSource(), "Stopped " + attacks + " attack" + (attacks == 1 ? "" : "s") + " and " + warrants + " warrant"
-                + (warrants == 1 ? "" : "s") + " on " + claim.ownerName + "'s claim (all refunded).");
+        int warrants = manager(c).cancelWarrantsOn(claim.id, Msg.get("warrant.reason.admin_stop"));
+        ok(c.getSource(), Msg.raw("command.siege_stop", "attacks", attacks, "warrants", warrants, "owner", claim.ownerName));
         return attacks + warrants;
     }
 
     private static int delete(CommandContext<CommandSourceStack> c, boolean confirmed) throws CommandSyntaxException {
         Claim claim = claim(c);
         if (!confirmed) {
-            c.getSource().sendSuccess(() -> Component.literal("This removes " + claim.ownerName + "'s claim: all " + claim.stones.size()
-                    + " Claim Stones (no drops), its members and mailbox (attached items drop at the first stone). Run ")
+            c.getSource().sendSuccess(() -> Msg.chat("command.delete.confirm", "owner", claim.ownerName, "count", claim.stones.size())
                     .append(Component.literal("/claims delete " + claim.ownerName + " confirm").withStyle(Style.EMPTY.withColor(ChatFormatting.RED)
                             .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/claims delete " + claim.ownerName + " confirm"))))
-                    .append(" to go ahead."), false);
+                    .append(Msg.chat("command.delete.after")), false);
             return 0;
         }
         String name = claim.ownerName;
         for (SiegeEngineBlockEntity be : SiegeEngineBlockEntity.attacksOn(claim.id)) be.adminStop();
         manager(c).deleteClaim(claim);
-        ok(c.getSource(), "Deleted " + name + "'s claim.");
+        ok(c.getSource(), Msg.raw("command.delete.done", "owner", name));
         return 1;
     }
 
@@ -271,23 +282,23 @@ public final class ClaimsCommands {
         CommandSourceStack src = c.getSource();
         ClaimManager m = manager(c);
         List<UUID> ships = dev.curatorium.claims.compat.SableCompat.shipsAt(src.getLevel(), src.getPosition());
-        if (ships.isEmpty()) { src.sendFailure(Component.literal("No ship here. Stand on (or right next to) one.")); return 0; }
-        if (newOwner != null && ships.size() > 1) { src.sendFailure(Component.literal("More than one ship here - stand on just the one.")); return 0; }
+        if (ships.isEmpty()) { src.sendFailure(Msg.chat("command.ship.none")); return 0; }
+        if (newOwner != null && ships.size() > 1) { src.sendFailure(Msg.chat("command.ship.several")); return 0; }
         for (UUID ship : ships) {
             if (newOwner != null) {
                 m.setShipOwner(ship, newOwner.getId(), newOwner.getName());
-                ok(src, "That ship now belongs to " + newOwner.getName() + ".");
+                ok(src, Msg.raw("command.ship.set", "player", newOwner.getName()));
             } else {
                 var o = m.shipOwner(ship);
-                src.sendSuccess(() -> Component.literal("Ship " + ship.toString().substring(0, 8) + ": "
-                        + (o == null ? "no known owner (its cannons can't hit any claim)" : "belongs to " + o.name())), false);
+                src.sendSuccess(() -> Msg.chat("command.ship.info", "ship", ship.toString().substring(0, 8),
+                        "owner", o == null ? Msg.raw("command.ship.no_owner") : Msg.raw("command.ship.owner", "player", o.name())), false);
             }
         }
         return ships.size();
     }
 
     private static GameProfile single(Collection<GameProfile> profiles) throws CommandSyntaxException {
-        if (profiles.size() != 1) throw new SimpleCommandExceptionType(Component.literal("Name exactly one player.")).create();
+        if (profiles.size() != 1) throw new SimpleCommandExceptionType(Msg.component("command.one_player")).create();
         return profiles.iterator().next();
     }
 }
