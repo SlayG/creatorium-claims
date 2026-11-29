@@ -37,7 +37,7 @@ public class SiegeEngineRenderer extends ShaftRenderer<SiegeEngineBlockEntity> {
         int time = (int) (level.getGameTime() % 1_000_000L);
         boolean attacking = be.clientTarget() != null;
         CrystalRender.draw(level, pose, buffers, 0.5F, CRYSTAL_Y, 0.5F, 0.45F, attacking ? time * 3 : time, partialTick,
-                attacking ? 0xFF6050 : 0xFFB0A0);
+                attacking ? 0xFF2A1E : 0xFF5A48); // deep red while attacking, red at rest
         if (attacking) {
             // The stone is in the world; if this engine rides a ship, its renderer draws in the ship's
             // own block space, so bring the stone's crystal into that space first.

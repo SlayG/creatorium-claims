@@ -1,15 +1,204 @@
 {
-  "variants": {
-    "axis=z": {
-      "model": "creatorium_claims:block/siege_engine"
+  "multipart": [
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/red_portable_engine"
+      }
     },
-    "axis=x": {
-      "model": "creatorium_claims:block/siege_engine",
-      "y": 90
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/mouth"
+      }
     },
-    "axis=y": {
-      "model": "creatorium_claims:block/siege_engine",
-      "x": 90
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/hatch_top"
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/hatch_bottom"
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_pipe_left"
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_pipe_right"
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_outlet_left"
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_outlet_right"
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/red_portable_engine",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/hatch_top",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/hatch_bottom",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_pipe_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_pipe_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_outlet_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_outlet_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/red_portable_engine"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/mouth"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/hatch_top"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/hatch_bottom"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_pipe_left"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_pipe_right"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_outlet_left"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "simulated:block/portable_engine/exhaust_outlet_right"
+      }
     }
-  }
+  ]
 }

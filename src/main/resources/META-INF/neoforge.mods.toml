@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="creatorium_claims"
-version="1.4.0"
+version="1.4.1"
 displayName="Creatorium Claims"
 authors="Creatorium"
 description='''
@@ -50,6 +50,14 @@ type="optional"
 versionRange="[2.0,)"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.creatorium_claims]]
+modId="simulated"
+type="optional"
+reason="The Siege Engine is drawn with Create Simulated's red portable engine (shipped with Create Aeronautics)."
+versionRange="[1.3,)"
+ordering="NONE"
+side="CLIENT"
 
 [[dependencies.creatorium_claims]]
 modId="createbigcannons"

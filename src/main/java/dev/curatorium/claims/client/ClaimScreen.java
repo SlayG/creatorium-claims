@@ -107,18 +107,49 @@ public class ClaimScreen extends Screen {
             case TAB_SETTINGS -> initSettings();
             default -> {}
         }
-        String mail = data.unreadMail() > 0 ? "Mail (" + data.unreadMail() + ")" : "Mail";
+        String mail = mailLabel();
+        int mw = UiText.buttonWidth(font, mail, 56);
         addRenderableWidget(Button.builder(Component.literal(mail), b -> PacketDistributor.sendToServer(
                 dev.curatorium.claims.net.MailAction.simple(dev.curatorium.claims.net.MailAction.Kind.OPEN_INBOX, data.claimId(),
                         openedAt, dev.curatorium.claims.net.MailAction.EVERYONE)))
-                .bounds(left + W - 62, top + 3, 56, 14).build());
+                .bounds(left + W - 6 - mw, top + 3, mw, 14).build());
+        int sw = UiText.buttonWidth(font, "Show border", 78);
         addRenderableWidget(Button.builder(Component.literal("Show border"),
-                b -> send(ClaimAction.of(ClaimAction.Kind.SHOW_BORDER, data.claimId()))).bounds(left + W - 84, top + H - 22, 78, 16).build());
+                b -> send(ClaimAction.of(ClaimAction.Kind.SHOW_BORDER, data.claimId()))).bounds(left + W - 6 - sw, top + H - 22, sw, 16).build());
+    }
+
+    private String mailLabel() {
+        return data.unreadMail() > 0 ? "Mail (" + data.unreadMail() + ")" : "Mail";
+    }
+
+    // Row buttons sit at the right edge, sized to their labels; text in the row stops before them.
+    private int removeWidth() {
+        return UiText.buttonWidth(font, 52, "Remove");
+    }
+
+    private int roleWidth() {
+        return UiText.buttonWidth(font, 52, "Promote", "Demote");
+    }
+
+    /** Where the buttons of a member row start (the name must end before it). */
+    private int memberButtonsX() {
+        int removeX = left + W - 6 - removeWidth();
+        return data.viewerIsOwnerOrAdmin() ? removeX - 2 - roleWidth() : removeX;
+    }
+
+    private int stoneButtonWidth() {
+        return UiText.buttonWidth(font, 52, "Repair", "Expand", "Max");
+    }
+
+    /** The settings tab's buttons: one width that fits every label they can show. */
+    private int settingsButtonWidth() {
+        return UiText.buttonWidth(font, 78, "Protected", "Unprotected", "Allowed", "Blocked", "Anyone", "Members", "Change", "Transfer...");
     }
 
     private void initMembers(int listTop) {
         if (!data.viewerCanManage()) return; // regular members only see the list
-        nameBox = new EditBox(font, left + 8, top + 40, 172, 16, Component.literal("Player name"));
+        int aw = UiText.buttonWidth(font, "Add member", 58);
+        nameBox = new EditBox(font, left + 8, top + 40, W - 6 - aw - 4 - 8, 16, Component.literal("Player name"));
         nameBox.setMaxLength(16);
         nameBox.setHint(Component.literal("Player name").withStyle(ChatFormatting.DARK_GRAY));
         nameBox.setValue(nameText);
@@ -130,7 +161,7 @@ public class ClaimScreen extends Screen {
             send(new ClaimAction(ClaimAction.Kind.ADD_MEMBER, data.claimId(), n, data.claimId(), net.minecraft.core.BlockPos.ZERO));
             nameText = "";
             nameBox.setValue("");
-        }).bounds(left + 184, top + 40, 58, 16).build());
+        }).bounds(left + W - 6 - aw, top + 40, aw, 16).build());
 
         boolean owner = data.viewerIsOwnerOrAdmin();
         for (int i = 0; i < ROWS; i++) {
@@ -139,16 +170,18 @@ public class ClaimScreen extends Screen {
             ClaimSnapshot.Member mem = data.members().get(idx);
             int y = listTop + i * ROW_H + 1;
             if (owner) {
+                int rx = memberButtonsX();
                 if (mem.manager()) {
                     addRenderableWidget(Button.builder(Component.literal("Demote"),
-                            b -> send(ClaimAction.member(ClaimAction.Kind.DEMOTE, data.claimId(), mem.id()))).bounds(left + W - 112, y, 52, 13).build());
+                            b -> send(ClaimAction.member(ClaimAction.Kind.DEMOTE, data.claimId(), mem.id()))).bounds(rx, y, roleWidth(), 13).build());
                 } else {
                     addRenderableWidget(Button.builder(Component.literal("Promote"), b -> confirmPromote(mem))
-                            .bounds(left + W - 112, y, 52, 13).build());
+                            .bounds(rx, y, roleWidth(), 13).build());
                 }
             }
             Button remove = addRenderableWidget(Button.builder(Component.literal("Remove"),
-                    b -> send(ClaimAction.member(ClaimAction.Kind.REMOVE_MEMBER, data.claimId(), mem.id()))).bounds(left + W - 58, y, 52, 13).build());
+                    b -> send(ClaimAction.member(ClaimAction.Kind.REMOVE_MEMBER, data.claimId(), mem.id())))
+                    .bounds(left + W - 6 - removeWidth(), y, removeWidth(), 13).build());
             remove.active = owner || !mem.manager();
         }
     }
@@ -177,11 +210,13 @@ public class ClaimScreen extends Screen {
             if (s.disabled()) {
                 // Any member can pay to bring a sieged stone back.
                 Button b = addRenderableWidget(Button.builder(Component.literal("Repair"),
-                        x -> send(ClaimAction.stone(ClaimAction.Kind.REPAIR_STONE, data.claimId(), s.pos()))).bounds(left + W - 58, y, 52, 13).build());
+                        x -> send(ClaimAction.stone(ClaimAction.Kind.REPAIR_STONE, data.claimId(), s.pos())))
+                        .bounds(left + W - 6 - stoneButtonWidth(), y, stoneButtonWidth(), 13).build());
                 b.active = data.wallet() >= s.repairCost();
             } else if (data.viewerCanManage()) {
                 Button b = addRenderableWidget(Button.builder(Component.literal(s.canExpand() ? "Expand" : "Max"),
-                        x -> send(ClaimAction.stone(ClaimAction.Kind.EXPAND_STONE, data.claimId(), s.pos()))).bounds(left + W - 58, y, 52, 13).build());
+                        x -> send(ClaimAction.stone(ClaimAction.Kind.EXPAND_STONE, data.claimId(), s.pos())))
+                        .bounds(left + W - 6 - stoneButtonWidth(), y, stoneButtonWidth(), 13).build());
                 b.active = s.canExpand() && data.wallet() >= s.cost();
             }
         }
@@ -191,15 +226,15 @@ public class ClaimScreen extends Screen {
 
     private void initSettings() {
         if (!data.viewerCanManage()) return; // regular members can see settings but not change them
-        int bx = left + W - 84;
+        int bw = settingsButtonWidth(), bx = left + W - 6 - bw;
         addRenderableWidget(Button.builder(Component.literal(data.protectPassives() ? "Protected" : "Unprotected"),
-                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_PASSIVES, data.claimId()))).bounds(bx, top + SET_Y0, 78, 16).build());
+                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_PASSIVES, data.claimId()))).bounds(bx, top + SET_Y0, bw, 16).build());
         addRenderableWidget(Button.builder(Component.literal(data.fireSpread() ? "Allowed" : "Blocked"),
-                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_FIRE, data.claimId()))).bounds(bx, top + SET_Y0 + SET_STEP, 78, 16).build());
+                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_FIRE, data.claimId()))).bounds(bx, top + SET_Y0 + SET_STEP, bw, 16).build());
         addRenderableWidget(Button.builder(Component.literal(data.endermanGriefing() ? "Allowed" : "Blocked"),
-                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_ENDERMAN, data.claimId()))).bounds(bx, top + SET_Y0 + 2 * SET_STEP, 78, 16).build());
+                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_ENDERMAN, data.claimId()))).bounds(bx, top + SET_Y0 + 2 * SET_STEP, bw, 16).build());
         addRenderableWidget(Button.builder(Component.literal(data.publicUse() ? "Anyone" : "Members"),
-                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_USE, data.claimId()))).bounds(bx, top + SET_Y0 + 3 * SET_STEP, 78, 16).build());
+                b -> send(ClaimAction.of(ClaimAction.Kind.TOGGLE_USE, data.claimId()))).bounds(bx, top + SET_Y0 + 3 * SET_STEP, bw, 16).build());
         int y = top + SET_Y0 + 4 * SET_STEP;
         Button shorter = addRenderableWidget(Button.builder(Component.literal("-"),
                 x -> send(ClaimAction.of(ClaimAction.Kind.BORDER_SHORTER, data.claimId()))).bounds(bx, y, 20, 16).build());
@@ -208,10 +243,10 @@ public class ClaimScreen extends Screen {
         shorter.active = data.borderSeconds() > 1;
         longer.active = data.borderSeconds() < data.maxBorderSeconds();
         addRenderableWidget(Button.builder(Component.literal("Change"),
-                b -> send(ClaimAction.of(ClaimAction.Kind.CYCLE_COLOR, data.claimId()))).bounds(bx, top + SET_Y0 + 5 * SET_STEP, 78, 16).build());
+                b -> send(ClaimAction.of(ClaimAction.Kind.CYCLE_COLOR, data.claimId()))).bounds(bx, top + SET_Y0 + 5 * SET_STEP, bw, 16).build());
         if (data.viewerIsOwnerOrAdmin()) {
             Button t = addRenderableWidget(Button.builder(Component.literal("Transfer..."),
-                    b -> Minecraft.getInstance().setScreen(new TransferScreen(this))).bounds(bx, top + SET_Y0 + 6 * SET_STEP, 78, 16).build());
+                    b -> Minecraft.getInstance().setScreen(new TransferScreen(this))).bounds(bx, top + SET_Y0 + 6 * SET_STEP, bw, 16).build());
             t.active = !data.members().isEmpty();
         }
     }
@@ -303,7 +338,8 @@ public class ClaimScreen extends Screen {
             case ClaimSnapshot.MEMBER -> "  (you: member)";
             default -> "  (admin)";
         };
-        g.drawString(font, data.ownerName() + "'s claim" + role, left + 8, top + 7, GOLD, false);
+        int titleRoom = W - 6 - UiText.buttonWidth(font, mailLabel(), 56) - 4 - 8;
+        UiText.line(g, font, data.ownerName() + "'s claim" + role, left + 8, top + 7, titleRoom, GOLD);
 
         int listTop = top + 60;
         switch (tab) {
@@ -314,15 +350,15 @@ public class ClaimScreen extends Screen {
         }
 
         g.drawString(font, "Wallet:", left + 8, top + H - 18, DIM, false);
-        renderPrice(g, left + 44, top + H - 22, data.wallet());
+        renderPrice(g, left + 8 + font.width("Wallet:") + 6, top + H - 22, data.wallet());
         if (!status.isEmpty() && System.currentTimeMillis() < statusUntil) {
-            g.drawString(font, font.plainSubstrByWidth(status, W - 16), left + 8, top + H - 34, GOLD, false);
+            UiText.line(g, font, status, left + 8, top + H - 34, W - 16, GOLD);
         }
     }
 
     private void renderMembers(GuiGraphics g, int listTop) {
         if (data.members().isEmpty()) {
-            g.drawString(font, "No members yet - only the owner can build here.", left + 10, listTop + 4, DIM, false);
+            UiText.wrap(g, font, "No members yet - only the owner can build here.", left + 10, listTop + 4, W - 20, DIM, 4);
             return;
         }
         for (int i = 0; i < ROWS; i++) {
@@ -332,29 +368,36 @@ public class ClaimScreen extends Screen {
             int y = listTop + i * ROW_H;
             PlayerSkin skin = Minecraft.getInstance().getSkinManager().getInsecureSkin(new com.mojang.authlib.GameProfile(mem.id(), mem.name()));
             PlayerFaceRenderer.draw(g, skin, left + 10, y + 3, 8);
-            g.drawString(font, mem.name(), left + 22, y + 4, TEXT, false);
-            if (mem.manager()) g.drawString(font, "Manager", left + 22 + font.width(mem.name()) + 5, y + 4, MANAGER, false);
+            // Members without buttons (viewed by a plain member) can use the whole row.
+            int room = (data.viewerCanManage() ? memberButtonsX() : left + W - 6) - 4 - (left + 22);
+            String name = UiText.fit(font, mem.name(), room);
+            g.drawString(font, name, left + 22, y + 4, TEXT, false);
+            int after = font.width(name) + 5;
+            if (mem.manager() && after + font.width("Manager") <= room) g.drawString(font, "Manager", left + 22 + after, y + 4, MANAGER, false);
         }
     }
 
     private void renderStones(GuiGraphics g, int listTop) {
-        g.drawString(font, "Stones " + data.stones().size() + "/" + data.maxStones() + " - each has its own radius", left + 8, top + 44, DIM, false);
+        UiText.line(g, font, "Stones " + data.stones().size() + "/" + data.maxStones() + " - each has its own radius", left + 8, top + 44, W - 16, DIM);
+        int end = left + W - 6 - stoneButtonWidth() - 4;
         for (int i = 0; i < ROWS; i++) {
             int idx = i + scroll;
             if (idx >= data.stones().size()) break;
             ClaimSnapshot.Stone s = data.stones().get(idx);
             int y = listTop + i * ROW_H;
             if (s.pos().equals(data.focusedStone())) g.fill(left + 6, y, left + W - 6, y + ROW_H, ROW_FOCUS);
-            g.drawString(font, s.pos().getX() + ", " + s.pos().getZ(), left + 10, y + 4, s.disabled() ? BAD : TEXT, false);
-            g.drawString(font, "r" + s.radius(), left + 72, y + 4, s.disabled() ? DIM : GOLD, false);
+            // Columns follow each other by measured width, so wide fonts push rather than overlap.
+            int x = left + 10;
+            x = cell(g, s.pos().getX() + ", " + s.pos().getZ(), x, y, 62, end, s.disabled() ? BAD : TEXT);
+            x = cell(g, "r" + s.radius(), x, y, 24, end, s.disabled() ? DIM : GOLD);
             if (s.disabled()) {
-                g.drawString(font, "DISABLED", left + 96, y + 4, BAD, false);
-                renderPrice(g, left + 146, y + 1, s.repairCost());
+                x = cell(g, "DISABLED", x, y, 50, end, BAD);
+                if (x + 14 <= end) renderPrice(g, x, y + 1, s.repairCost());
             } else {
-                if (s.hits() > 0) g.drawString(font, s.hits() + "/" + data.hitsToDisable(), left + 96, y + 4, BAD, false);
+                x = cell(g, s.hits() > 0 ? s.hits() + "/" + data.hitsToDisable() : "", x, y, 24, end, BAD);
                 if (s.canExpand() && data.viewerCanManage()) {
-                    g.drawString(font, "\u2192" + s.nextRadius(), left + 120, y + 4, DIM, false);
-                    renderPrice(g, left + 146, y + 1, s.cost());
+                    x = cell(g, "\u2192" + s.nextRadius(), x, y, 26, end, DIM);
+                    if (x + 14 <= end) renderPrice(g, x, y + 1, s.cost());
                 }
             }
         }
@@ -365,33 +408,44 @@ public class ClaimScreen extends Screen {
         settingRow(g, 1, "Fire spread", "Fire spreading or burning blocks", data.fireSpread() ? "On" : "Off", !data.fireSpread());
         settingRow(g, 2, "Enderman griefing", "Endermen moving blocks", data.endermanGriefing() ? "On" : "Off", !data.endermanGriefing());
         settingRow(g, 3, "Doors & switches", "Who can use doors, buttons, levers", data.publicUse() ? "Anyone" : "Members", !data.publicUse());
+        int bx = left + W - 6 - settingsButtonWidth(), room = bx - 4 - (left + 10);
         int y = top + SET_Y0 + 4 * SET_STEP;
-        g.drawString(font, "Border display", left + 10, y, TEXT, false);
-        g.drawString(font, "How long 'Show border' lasts", left + 10, y + 11, DIM, false);
-        g.drawCenteredString(font, data.borderSeconds() + "s", left + W - 45, y + 4, GOLD);
+        UiText.line(g, font, "Border display", left + 10, y, room, TEXT);
+        UiText.line(g, font, "How long 'Show border' lasts", left + 10, y + 11, room, DIM);
+        g.drawCenteredString(font, data.borderSeconds() + "s", (bx + 20 + left + W - 26) / 2, y + 4, GOLD);
         int cy = top + SET_Y0 + 5 * SET_STEP;
-        g.drawString(font, "Map colour", left + 10, cy, TEXT, false);
-        g.drawString(font, "How the claim shows on the map", left + 10, cy + 11, DIM, false);
+        int swatch = data.color() < 0 ? font.width("Auto") + 6 : 22;
+        UiText.line(g, font, "Map colour", left + 10, cy, room - swatch, TEXT);
+        UiText.line(g, font, "How the claim shows on the map", left + 10, cy + 11, room - swatch, DIM);
         if (data.color() < 0) {
-            g.drawString(font, "Auto", left + W - 84 - font.width("Auto") - 6, cy + 4, DIM, false);
+            g.drawString(font, "Auto", bx - font.width("Auto") - 6, cy + 4, DIM, false);
         } else {
-            int sx = left + W - 84 - 22;
+            int sx = bx - 22;
             g.fill(sx, cy + 2, sx + 16, cy + 14, 0xFF000000);
             g.fill(sx + 1, cy + 3, sx + 15, cy + 13, 0xFF000000 | data.color());
         }
         if (data.viewerIsOwnerOrAdmin()) {
             int ty = top + SET_Y0 + 6 * SET_STEP;
-            g.drawString(font, "Ownership", left + 10, ty, TEXT, false);
-            g.drawString(font, "Hand the claim to a member", left + 10, ty + 11, DIM, false);
+            UiText.line(g, font, "Ownership", left + 10, ty, room, TEXT);
+            UiText.line(g, font, "Hand the claim to a member", left + 10, ty + 11, room, DIM);
         }
+    }
+
+    /** Draws one column of a stone row: at least {@code minW} wide, never past {@code end}. Returns the next column's x. */
+    private int cell(GuiGraphics g, String text, int x, int y, int minW, int end, int color) {
+        if (x >= end) return x;
+        String t = UiText.fit(font, text, end - x);
+        g.drawString(font, t, x, y + 4, color, false);
+        return x + Math.max(minW, font.width(t) + 6);
     }
 
     /** One labelled setting; {@code safe} colours the state green (protected) or red (open). */
     private void settingRow(GuiGraphics g, int row, String title, String desc, String state, boolean safe) {
         int y = top + SET_Y0 + row * SET_STEP;
-        g.drawString(font, title, left + 10, y, TEXT, false);
-        g.drawString(font, desc, left + 10, y + 11, DIM, false);
-        g.drawString(font, state, left + W - 84 - font.width(state) - 6, y, safe ? GOOD : BAD, false);
+        int bx = left + W - 6 - settingsButtonWidth(), stateX = bx - font.width(state) - 6;
+        UiText.line(g, font, title, left + 10, y, stateX - 4 - (left + 10), TEXT);
+        UiText.line(g, font, desc, left + 10, y + 11, bx - 4 - (left + 10), DIM);
+        g.drawString(font, state, stateX, y, safe ? GOOD : BAD, false);
     }
 
     /** Coin icons with counts, largest coin first, scaled to fit a row. */
